@@ -56,7 +56,7 @@ namespace FireRescue
         // Shared by the R device edge and automated restart validation, in every round state.
         public bool TryRestartRound()
         {
-            if (!isActiveAndEnabled || !mission) return false;
+            if (!isActiveAndEnabled || !mission || mission.IsPaused) return false;
             StopActions();mission.RestartRound();return true;
         }
 

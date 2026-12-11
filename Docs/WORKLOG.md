@@ -2,10 +2,250 @@
 
 > 後續每次修改請在此檔案新增一筆版本紀錄，不覆蓋舊紀錄。
 
+## 2026-12-12 — v0.4.1 GitHub 測試版
+
+- Windows ZIP 使用已完成眼睛修正與出水回放的玩家版。重新建置時 Unity Editor 授權驗證失敗，執行檔保留內部版本 0.4，GitHub 發佈版本為 v0.4.1。
+
+## 2026-12-09 — 機器人眼睛跟隨頭骨
+
+- 修正眼睛在持槍時浮出臉側。用原始眼睛網格與 UV，在 Unity prefab 將兩眼固定於頭骨，轉頭和持槍共用同一個頭部動作。
+- Windows v0.4 建置與出水回放通過，眼睛相對頭骨的位移為零。已檢查固定鏡頭的站立和出水畫面。[試玩版](../Builds/RobotEyes/Windows-Fixed/FireRescue.exe) · [實機畫面](../Builds/RobotEyes/rigid-review/2-spray-15.png)
+
+## 2026-12-09 — 噴槍握持姿勢
+
+- 右手握後段、左手托槍身，手肘收低。頭部稍微後移，從固定鏡頭更容易看清噴口。噴射時角色前後錯步，噴槍沿槍管軸微幅轉動，槍口仍對準出水點。
+- Windows v0.4 建置成功，四款模型都通過握持和實際出水測試。正常視距檢查了持槍、出水、碰撞和停噴。[試玩版](../Builds/NozzlePose/Windows/FireRescue.exe) · [實機影片](../Builds/NozzlePose/NozzlePose.mp4)
+
+## 2026-12-09 — 四款角色模型與動作
+
+- 換上團隊提供的消防員、消防貓女、機器人和凸鼻子模型，沿用各自的 UV 和骨架。油膩男子頭上原本的花瓣網格改紅。
+- 依照角色座標對齊左右肢體。四款模型使用自己的骨長解算手腕與落腳位置，讓站立、走路、持斧和拿水槍時的姿勢跟上原本的遊戲動作。
+- Windows v0.4 建置成功。四款動作測試通過，並用正常固定鏡頭檢查貓女和機器人。[試玩版](../Builds/ModelMotion/Windows/FireRescue.exe) · [實機影片](../Builds/ModelMotion/ModelMotion.mp4) · [驗證結果](../Builds/ModelMotion/verified/results.txt)
+
+## 2026-12-09 — 選角與暫停試玩修正
+
+- 第一關按 Esc 暫停倒數和遊戲操作，可繼續或結束本局返回選角。重新進關會開始新一局。
+- 點選造型後，方向鍵從當前位置依畫面的左右及上下移動。使用遊戲原模型和材質輸出四款預覽，選到哪一款就顯示哪一款。
+- Windows v0.4 建置完成。用滑鼠選深海藍後按右方向鍵與 Enter 選到森林綠，確認預覽和進關配色一致，也確認暫停、繼續、返回選角和重新進關。[試玩版](../Builds/PauseAndPreview/Windows/FireRescue.exe) · [選角畫面](../Builds/PauseAndPreview/Selection.jpg) · [暫停畫面](../Builds/PauseAndPreview/Pause.jpg)
+
+## 2026-12-09 — 選角與油膩男子玫瑰
+
+- 「開始遊玩」先進入選角。沿用開始畫面的插畫與透明膠囊，提供經典黃、火焰紅、深海藍、森林綠。確認後將配色帶入第一關，並記住上次選擇。
+- 四款使用同一套角色骨架，替換外套與頭盔配色。油膩男子的玫瑰花瓣與花心改為更明顯的紅色。
+- Windows v0.4 建置成功，四種配色各自進入第一關的自動驗證通過。已檢查選角與固定視角下的遊戲畫面，使用者驗收待確認。[試玩版](../Builds/SkinSelect/Windows/FireRescue.exe) · [選角畫面](../Builds/SkinSelect/verified/select-2.png) · [驗證結果](../Builds/SkinSelect/verified/results.txt)
+
+## 2026-12-09 — 主選單無色玻璃按鈕
+
+- 去掉膠囊的藍色和乳白底，保留無色折射、薄邊高光和按壓回彈。首頁文字加細描邊，在插畫明暗交界仍能讀清楚。
+- Windows v0.4 建置及自動回放通過，已檢查靜止、按壓與回彈的實機畫面。[試玩版](../Builds/MainMenuUntinted/Windows/FireRescue.exe) · [實機動圖](../Builds/MainMenuUntinted/ClearGlass.gif)
+
+## 2026-12-09 — 書房家具擺位
+
+- 雙人床轉 180 度移到固定視角的書房左上，床頭朝上方牆面。電腦移到桌後方，鍵盤置於正前方，兩者落在桌面且各自留有間距。電腦的藍火判定一併微調。
+- Windows v0.4 建置成功。完整回放確認可用二氧化碳滅電腦火、進書房拿書並交書結關。已檢查固定視角的家具擺放，使用者驗收待確認。[試玩版](../Builds/StudyLayout/Windows/FireRescue.exe) · [固定視角畫面](../Builds/StudyLayout/review/01-start.png) · [驗證結果](../Builds/StudyLayout/review/results.txt)
+
+## 2026-12-09 — 主選單 Liquid Glass
+
+- 參考 Apple WWDC 的折射、邊緣高光與按壓回彈。在 Unity 讓玻璃直接取樣標題插畫，開始按鈕以深水藍區分，其餘降低白霧。按下時玻璃向接觸位置膨脹，底色與模糊同步減淡，放開後回彈。
+- 首頁與設定頁共用玻璃與動態。滑鼠和鍵盤仍操作原本的三個功能，按鈕以靜止範圍處理點擊。
+- Windows v0.4 建置通過。用玩家版自動觸發按壓，確認設定按鈕高度從 72 增至 88.53，再回到 72，可往返設定並進入第一關。已檢查正常視距的靜止、按壓和回彈畫面，使用者驗收待確認。[試玩版](../Builds/MainMenuGlass/Windows-Clear/FireRescue.exe) · [實機影片](../Builds/MainMenuGlass/LiquidGlass-Clear.mp4)
+
+## 2026-12-08 — 開始畫面
+
+- 使用團隊提供的 PDF 主視覺，左側放入「開始遊玩」「設定」「離開遊戲」三顆膠囊按鈕。主選單支援滑鼠及方向鍵與 Enter，畫面等比例縮放。
+- 「設定」可調整總音量與切換全螢幕，並儲存選擇。一般 Windows 建置先開主選單，第一關驗收工具仍可直接啟動關卡。
+- Windows v0.4 建置通過。驗證用玩家版直接觸發選單功能，確認進入第一關與正常退出，並擷取 16:9 和 4:3 的遊戲畫面。[試玩版](../Builds/MainMenu/Windows/FireRescue.exe) · [主選單](../Builds/MainMenu/captured/01-start.png) · [設定](../Builds/MainMenu/captured/03-adjusted-settings.png)
+
+## 2026-12-08 — 第一關家具與角色素材
+
+- 在第一關更新淋浴間與洗手台，將雙人床、電腦桌、電腦與鍵盤放進書房。保留原檔已有的底色，只替未上色的部件補色。電腦沿用原本的藍火目標，桌面與床加入碰撞。
+- 匯入四個已綁骨架的消防員模型，放在場景的 `Team 1208 - Rigged alternatives`。第一關玩家仍使用既有動畫骨架。油膩男子肩前補上紅色玫瑰胸花，跟著骨架移動。
+- 本機 Windows 玩家版維持 v0.4。[試玩版](../Builds/Art1208/Windows-Review/FireRescue.exe) · [建置紀錄](../Builds/Art1208/build-review.log)
+- Windows 通關回放通過，確認可用二氧化碳滅電腦火、進書房拿書並交書結關。已檢查原固定視角畫面，玫瑰在油膩男子坐下時會被頭髮遮住一部分。使用者驗收待確認。[回放結果](../Builds/Art1208/release-review/results.txt) · [實機畫面](../Builds/Art1208/release-review/08-computer-out-hud.png)
+
+## 2026-11-29 — 收攏汽水風線並放慢筆畫
+
+- 呼應風線太散、太快的回饋。短線沿氣團已走過的路徑，以 0.68 倍時間進度取樣。筆畫間距縮小，外弧較晚成形，外弧的橫向位移縮為上一版的 0.56 倍。
+- `GasFlow` 接進第一關驗收入口。兩版用同一段客廳掃射輸出並排影片，正常視距確認新版筆畫更集中，進入掃射和停噴的畫面都已檢查。[並排實機](../Builds/FirstLevelReview/20261129-174536-05a6a2/GasFlow/comparison.mp4) · [執行方法](Design/FIRST_LEVEL_REVIEW_WORKFLOW.md)
+- v0.4 Windows 玩家版客廳重播與書房檢查通過。門口與兩處延燒點命中數為 37、26、22，電腦為 74，與上一版相同。確認藍火熄滅後可進房，使用者驗收待確認。[驗證報告](../Builds/FirstLevelReview/20261129-174536-05a6a2/review.json)
+
+## 2026-11-29 — 汽水風線改成手繪短線與開口弧
+
+- 參考使用者畫的風線。噴口前是錯落的青灰短線，離開噴口後部分向兩側漸漸彎成開口弧。筆畫跟著各自飛行的二氧化碳氣團，碰撞與停噴後會隨氣團消失。彎出去的筆畫使用既有遮擋查詢。
+- v0.4 Windows 玩家版在相同固定視角跑書房前後對照。門口與兩處延燒點的二氧化碳命中數為 37、26、22，電腦為 74，和基準版相同。火焰會隨氣流偏移，清完藍火後可進房。[書房並排](../Builds/FirstLevelReview/20261129-155256-590573/StudyDoor/comparison.mp4) · [程式報告](../Builds/FirstLevelReview/20261129-155256-590573/review.json)
+- 用 `--verify-gas-flow-view` 跑正常接汽水的流程，從客廳空地錄開始噴、掃過右側及停噴散去。兩段 MP4 已解碼，正常遊戲視距的畫面已檢查，使用者驗收待確認。[客廳風線](../Builds/FirstLevelReview/20261129-155256-590573/GasFlow/wind-sweep.mp4) · [Windows 試玩版](../Builds/FirstLevelReview/20261129-155256-590573/Windows/FireRescue.exe)
+
+## 2026-11-27 — 同案例並排重播對照
+
+- 第一關驗收入口新增 `-BaselinePlayer`，使用已驗證的 v0.4 玩家版作基準，只建置當前候選版。兩邊走相同案例，分別保留程式紀錄，版本與 `-ChangeSummary` 指定的差異寫在影片連結下方。[執行方法](Design/FIRST_LEVEL_REVIEW_WORKFLOW.md)
+- 書房藍火封門以同版試跑，基準與候選都實際被藍火擋住、用汽水清掉火源，再走進書房。兩側程式測試通過，正常視距的三段實機畫面已檢查。另用長短不同的書房分段確認較早結束的一側會在該段最後畫面停留。使用者驗收待確認。[並排影片](../Builds/FirstLevelReview/20261127-180840-6286de/StudyDoor/comparison.mp4) · [影片說明](../Builds/FirstLevelReview/20261127-180840-6286de/comparison.md) · [驗證報告](../Builds/FirstLevelReview/20261127-180840-6286de/review.json)
+
+## 2026-11-27 — 第一關建置與驗收工作流
+
+- `Tools/Review-FirstLevel.ps1` 從專案讀取 Unity 版本，建置第一關一次，再依名稱跑指定案例。第一關的建置入口改讀實際遊戲版本，產出建置紀錄和版本資訊。[工作流](Design/FIRST_LEVEL_REVIEW_WORKFLOW.md)
+- 本輪 Unity 6000.5.0b9 Windows x64 v0.4 玩家版驗證通過。用粉從回程站位熄滅沙發右扶手、劈門後被書房藍火擋住直到用二氧化碳清掉火源、在廚房牆角按 E 立即收管後穿門轉彎，另走完整關至交書結關。[報告](../Builds/FirstLevelReview/20261127-170449-d1abce/review.json)
+- 三個指定案例的 MP4 已解碼檢查，並檢視正常固定視角下的開始、反應與結束。使用者驗收待確認。[沙發](../Builds/FirstLevelReview/20261127-170449-d1abce/Sofa/replay.mp4) · [書房](../Builds/FirstLevelReview/20261127-170449-d1abce/StudyDoor/replay.mp4) · [牆角](../Builds/FirstLevelReview/20261127-170449-d1abce/HoseCorner/replay.mp4)
+
+## 2026-11-25 — v0.4 Windows 試玩版發佈
+
+- v0.4 對應提交 `2e36e78`，已推送到 GitHub 的 `master`。README 與 Release 使用同一份說明，依 v0.3.1 列出操作、下載和玩法改動。[GitHub Release](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/tag/v0.4)
+- Unity 6000.5.0b9 建置 Windows x64。發佈前從 ZIP 解壓執行玩家版，確認版本 0.4，走通第一關至交書結關。[建置](../Logs/Release040/build.log) · [玩家版驗證](../Logs/Release040/verified-zip-player/results.txt)
+- 使用者提供的通關影片完整內嵌在 README 和 Release，並附上原始 MP4。以未登入請求驗證兩頁的播放器、Windows ZIP 與原始影片下載。[播放檢查](../Logs/Release040/public-playback.json) · [發佈紀錄](../Logs/Release040/release-receipt.json)
+
+## 2026-11-25 — 常駐容量圖示與沙發粉霧命中
+
+- 水滴、蘇打粉袋、汽水瓶固定顯示在右上角，圖示由下往上填色表示剩餘量。未接管、拔管後及結關仍顯示，接管時在該來源下方加一條短線。馬桶補水時水滴旁出現上箭頭，汽水接點開放前顯示鎖頭。[容量驗證](../Logs/SofaCapacity1125/reserve-footprint-final/results.txt) · [拔管補水](../Logs/SofaCapacity1125/reserve-footprint-final/water-refilling-detached.png)
+- 「把書交給油膩男子」從開場起常駐在男子頭上，保留無底板的方格和交書後的綠勾。對白在男子獲救、玩家靠近時出現。[浴室遠看](../Logs/SofaCapacity1125/route-footprint-final/02-returned-burning-hud.png) · [交書完成](../Logs/SofaCapacity1125/route-footprint-final/10-finished-hud.png)
+- 從倉庫回到客廳後，用正常游標投影點右扶手重現粉先落地。舊版四秒內只有 24 個粉包打到沙發、95 個打到地板。單獨拉長射程時，同一角度先撞到男子。提高第一關粉霧初速和有效射程，再依瞄準距離選擇出射方向，讓較遠的粉束走稍高的實際拋物線。相同的四秒取樣得到 77 次沙發命中、19 次地板命中。[修改前](../Logs/SofaCapacity1125/click-before/sofa-clicks.txt) · [只調射程](../Logs/SofaCapacity1125/click-range/sofa-clicks.txt) · [調整後](../Logs/SofaCapacity1125/click-loft/sofa-clicks.txt)
+- 沙發佔地的 44 個格子標記為無地火燃料，沙發本體火和附近地火各自反應。Windows 玩家版完整重播從相同回程站位持續瞄右扶手，單用粉把沙發熄滅，交書時沙發仍維持熄滅。另跑水熄沙發及油火遇水的反應檢查。[完整流程](../Logs/SofaCapacity1125/route-footprint-final/results.txt) · [水火反應](../Logs/SofaCapacity1125/water-footprint-final/results.txt)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 已建置，原固定視角確認容量、交書要求與沙發滅火，使用者驗收待確認。[本機試玩版](../Builds/SofaCapacity1125/Current/FireRescue.exe) · [實機片段](../Logs/SofaCapacity1125/sofa-capacity-in-level.gif) · [建置紀錄](../Logs/SofaCapacity1125/build-Current.log)
+
+## 2026-11-25 — 男子交書提示、沙發滅火與書房藍火延燒
+
+- 移除男子頭上對白與交書提示的黑色底板，改用深色文字加細淺色描邊。交書後方格打勾。正常固定視距已檢查對白、方格與交書完成的綠勾。[交書前](../Logs/StudyFire1125/complete-final/06-soda-and-request-hud.png) · [交書後](../Logs/StudyFire1125/complete-final/10-finished-hud.png)
+- 完整重播先繞開沙發用水清路，保留沙發火的初始強度 2.25，再用蘇打粉實際命中 89 次熄滅沙發本體。另跑水滅沙發試驗，確認水命中仍會降火並冒出白蒸汽。[蘇打粉測試](../Logs/StudyFire1125/complete-final/results.txt) · [水測試](../Logs/StudyFire1125/sofa-water-final/results.txt)
+- 男子坐下後，電腦由小藍火長大，每 2.8 秒往門口引燃一處，第三處約 8.4 秒後到達門檻。被牆遮擋的藍火沿用細線框並改成深藍。首輪有一處火靠右牆，門外實射打不到，調整至能從門外瞄準的延燒路線。[延燒測試](../Logs/StudyFire1125/spread-final/results.txt)
+- 實際劈開書房門後持續往前，角色確實被門檻的藍火擋住。從門外用汽水的二氧化碳依序熄滅門檻、室內兩處藍火和電腦，角色便能走過門口取書，回沙發交書後結關。[完整流程](../Logs/StudyFire1125/complete-final/results.txt)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 已建置。固定視角實機重播已確認延燒、滅火與交書畫面，使用者驗收待確認。[試玩版](../Builds/StudyFire1125/FireRescue.exe) · [實機片段](../Logs/StudyFire1125/study-fire-in-level.gif) · [建置紀錄](../Logs/StudyFire1125/build-final.log)
+
+## 2026-11-25 — 沙發起火點、男子救援反應與資源提示
+
+- 舊版以實際水滴命中沙發後，沙發本體火勢為 0，座位前的開場地火仍為 1。移除座位前的重複開場點火，讓沙發本體成為開場起火點。玩家版確認水能熄滅沙發並冒蒸汽，原先的座位前火格維持熄滅。完整流程也檢查蘇打粉熄滅沙發、冰箱仍可延燒與交書結關。[修改前](../Logs/ResourceFocus1125/sofa-before/results.txt) · [水滅火](../Logs/ResourceFocus1125/sofa-water/results.txt) · [完整流程](../Logs/ResourceFocus1125/complete/results.txt)
+- 男子身上起火時用實際火勢驅動抬手、縮身、轉頭與急步。熄滅後放下手、低頭吐氣，再伸手遞出汽水。實際蘇打粉命中後，重播取樣的左手高度下降 0.94 m，汽水接頭隨遞出動作開放。[救援動作](../Logs/ResourceFocus1125/resource-focus-in-level.gif) · [救援後](../Logs/ResourceFocus1125/complete/05-man-rescued-hud.png)
+- 兩顆滑鼠側鍵都綁定按住顯示資源。按住約 0.40 秒漸入灰階，放開約 0.48 秒恢復色彩。金光沿用實體模型的深度遮擋，可用的馬桶、蘇打粉與汽水會亮起。畫面取樣確認救援前汽水金色像素為 0、開放後為 101，來源周圍之外沒有色彩殘留。Windows 玩家版用重播驗證按住與放開的漸變。桌面驗證視窗未取得前景焦點，實體側鍵操作待使用者試玩。[灰階取樣](../Logs/ResourceFocus1125/rendered-resource-colours.txt) · [汽水亮起](../Logs/ResourceFocus1125/complete/resource-ready-held.png)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 已建置。已檢查正常固定視角的火勢、救援動作與資源金光，完整走通第一關，使用者驗收待確認。[試玩版](../Builds/ResourceFocus1125/Current/FireRescue.exe) · [建置紀錄](../Logs/ResourceFocus1125/Current-build.log)
+
+## 2026-11-25 — 冰箱延燒、家具靠牆與暫停收管動畫
+
+- 沙發分兩次用實際噴射驗證，水能打到熄滅並冒白蒸汽，蘇打粉也能熄滅。冰箱燃燒時定期引燃前方仍有燃料的地板，沿用牆面阻隔及濕地的點火判定。完整重播抵達冰箱前記錄到 4 個由冰箱引燃的地面火格，熄滅冰箱後到結關沒有再由冰箱點火。[沙發水滅火](../Logs/FirstLevelTouchups1125/sofa-water/results.txt) · [完整流程](../Logs/FirstLevelTouchups1125/complete-final/results.txt)
+- 淋浴間靠右後角，書櫃與書一起移到書房後牆，電腦靠右牆。量到淋浴間後側、書櫃後側與電腦右側各保留約 1.4、1.8 與 2.1 公分的碰撞間隙。玩家可在目前管長下走進原本的取書範圍，拿書時直接收起管線。男子頭上的方格及交書提示改為「把書交給油膩男子」，交書後顯示綠勾。[場景量測](../Logs/FirstLevelTouchups1125/build-final.log) · [拿書](../Logs/FirstLevelTouchups1125/complete-final/09-book-in-hand-hud.png) · [交書](../Logs/FirstLevelTouchups1125/complete-final/10-finished-hud.png)
+- 第一關暫停水管收回動畫。拔管、拉脫或拿書時直接收起，立即釋放管節和接頭。廚房門角拔管後下一個繪製畫面即收起，角色可越過門角。10 公尺拉緊後仍會先限制移動，持續拉扯觸發一次脫開，來源停止供水，空中的 70 個水包仍沿軌跡飛行。[門角](../Logs/FirstLevelTouchups1125/corner-stow/results.txt) · [拉脫](../Logs/FirstLevelTouchups1125/taut-stow/results.txt)
+- 容量已在右上角顯示。馬桶 120 單位，停噴後每秒補 1.2 單位，拔管後也會補水。蘇打粉 80 單位、汽水 46 單位，每輪各有固定存量。重播確認水和粉用空會停止噴射、馬桶補水後可再噴、粉等候及重新接管後仍是空量，二氧化碳命中電腦會扣除汽水存量。[容量驗證](../Logs/FirstLevelTouchups1125/reserve/results.txt) · [補水畫面](../Logs/FirstLevelTouchups1125/reserve/water-refilling.png)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 已建置，第一關交書結關仍剩 53 秒。已檢查正常視距的冰箱、沙發、牆角、家具和交書畫面，使用者驗收待確認。[本機試玩版](../Builds/FirstLevelTouchups1125/FireRescue.exe) · [實機片段](../Logs/FirstLevelTouchups1125/first-level-touchups.gif)
+
+## 2026-11-25 — 廚房轉角收管、汽水與交書提示
+
+- 第一關用馬桶放出 9.56 m 軟管，在廚房門口拔管後繞牆角。舊版有管節對折至 141.5 度及 0.083 m 的節間縫隙。收管時收窄 PhysX 關節的彎折範圍、提高阻尼，並讓接頭在進管遇阻減速時持續牽引。前一節靠到接頭且關節縫隙收合後，才捲入下一節。相同路線回收由 4.18 秒縮短至 3.40 秒，最大節間縫隙為 0.038 m。另用 10 m 拉緊、脫開一次、停止出水及完整收回確認接管流程。[修改前](../Logs/HoseCorner1125/corner-before/results.txt) · [轉角驗證](../Logs/HoseCorner1125/corner-verified/results.txt) · [拉脫驗證](../Logs/HoseCorner1125/taut-verified/results.txt) · [收管實機](../Logs/HoseCorner1125/corner-reel-in-level.gif)
+- 男子放大 18%。量到原汽水模型的瓶身長軸橫放，重新按長軸轉正和縮放。瓶身由右手握住，喝汽水時朝嘴部傾斜，接頭定位到瓶蓋。原台詞移到男子頭上，下一行「拿一本書給我!」附方格，成功交書後變為綠色勾選。原視距擷取確認交書前方格內沒有綠色筆畫，交書後勾線留在方格內。[對話畫面](../Logs/HoseCorner1125/book-finish/06-soda-and-request-hud.png) · [交書畫面](../Logs/HoseCorner1125/book-finish/10-finished-hud.png)
+- 倉庫來源顯示為蘇打粉。粉霧沿水平扇形飛行，中心較密。沙發和冰箱都能被蘇打粉命中並熄滅，電腦用汽水的二氧化碳熄滅。二氧化碳由在途氣流畫出收尖的曲線，實際命中會使電器藍火彎向氣流。第一關玩家版重播確認 72 次二氧化碳命中電腦，兩處粉霧命中、接汽水、取書和交書結關均通過。[完整流程](../Logs/HoseCorner1125/book-finish/results.txt) · [原視距實機片段](../Logs/HoseCorner1125/book-updates-in-level.gif)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 本機版已建置。已檢查原視距下收管、拿汽水、噴灑和交書勾選，使用者驗收待確認。[Windows 試玩版](../Builds/HoseCorner1125/Current/FireRescue.exe) · [建置紀錄](../Logs/HoseCorner1125/Current-build.log)
+
+## 2026-11-25 — 第一關改為拿汽水與送書
+
+- 第一關換上團隊提供的男子、汽水、書和書櫃。男子從起火的沙發起身，去冰箱拿汽水並沿途引燃地面。冰箱在他拿汽水時起火，右上房的方塊電腦在他回座喝汽水後起火。原本的布丁、油鍋和待救者已從這一關移除。
+- 普通火用紅色，遇水縮小並在接觸處冒白蒸汽。男子身上的油火用橘色，遇水會變大並冒黑煙，須用太白粉。冰箱與電腦用藍火加白色電火花，二氧化碳的氣流線沿實際噴射方向移動，接觸時把火吹偏並熄滅。
+- 玩家繞過沙發接馬桶水，噴出通往倉庫的路，換太白粉救男子。男子獲救後開放汽水接頭並開口要書。接汽水滅掉右上房的電腦後才可取書，靠近沙發按 E 交書即結關。
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 本機版建置成功。玩家版用實際移動、破門、接管和噴射重播至交書結關。測得 73 次二氧化碳命中電腦，確認太白粉命中冰箱時火勢未降低，積水帳目差額在 0.002 以內。轉接前一次短暫收管拉距警示，隨後正常收回並接上下一個來源。回程從沙發後方偏左避開擴散的地火，結關畫面剩 51 秒。[建置紀錄](../Logs/BookRescue1125/return-passage-build.log) · [流程驗證](../Logs/BookRescue1125/delivery-final/results.txt)
+- 已檢查原視距、白地板與米色牆下的實機畫面，使用者驗收待確認。[本機試玩版](../Builds/BookRescue1125/FireRescue.exe) · [實機片段](../Logs/BookRescue1125/book-rescue-in-level.gif) · [結關畫面](../Logs/BookRescue1125/delivery-final/10-finished-hud.png)
+
+## 2026-11-25 — 半透明粉霧、供應容量與描邊
+
+- 蘇打粉改成沿實際飛行方向拉長、擴散的暖奶油色粉霧。命中表面後由撞擊位置揚起，停噴後餘霧逐漸散開。粉霧沿用原本的彈道及滅火判定。[原視距實機](../Logs/SupplyPreview1125/powder-in-level.gif)
+- 來源各自保存已用掉的量。第一關馬桶容量 120、流量每秒 3，停噴後每秒補 1.2，拔管後照常補水。倉庫蘇打粉容量 80、流量每秒 3.2，用掉的量在同一輪關卡持續保留。右上角在靠近或連上來源時出現圖示、量條和百分比，用空時依來源顯示補水狀態或蘇打粉用完。[水量](../Logs/SupplyPreview1125/reserve-delivery/water-held.png) · [補水](../Logs/SupplyPreview1125/reserve-delivery/water-refilling.png) · [粉用完](../Logs/SupplyPreview1125/reserve-delivery/powder-empty.png)
+- 描邊改用畫面像素距離估算線寬，沿物件本色加深。描線能辨識角色與後方水面的深度差，讓重疊時的頭盔輪廓接得起來。已在原視距與放大畫面核對明暗、接縫和牆後火線。[放大對照](../Logs/SupplyPreview1125/outline-comparison-5x.png)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 本機試玩版建置成功。供應測試確認歸零停止、接回後保留餘量、馬桶補水後能再噴，以及蘇打粉用完後等待或重新接管也維持空量。第一關重播完成救援，換粉前水剩 15.54，拔管前粉剩 17.55，最後的水量差額為零。已檢查 Windows 遊戲畫面，使用者驗收待確認。[試玩版](../Builds/SupplyPreview1125/FireRescue.exe) · [容量驗證](../Logs/SupplyPreview1125/reserve-delivery/results.txt) · [完整流程](../Logs/SupplyPreview1125/walkthrough-delivery/results.txt)
+
+## 2026-11-25 — 牆前遮擋、外框白點與水火美術
+
+- 固定鏡頭原先把較高的牆頂判成在角色前方，角色站在牆前時也會挖出一塊。現在先沿鏡頭的地面方向判斷牆的位置。同鏡頭 20 個牆前站位的誤改像素全歸零，角色確實被牆擋住時仍有局部退讓。[修改前](../Logs/HybridVfx1125/wall-before/front-14-cutaway.png) · [修改後](../Logs/HybridVfx1125/wall-final/front-14-cutaway.png) · [牆後](../Logs/HybridVfx1125/wall-final/behind-cutaway.png) · [取樣](../Logs/HybridVfx1125/wall-pixel-check.txt)
+- 頭髮邊緣用多重取樣抗鋸齒收邊，原本的描線遮罩只看像素中心，讓部分白底留在髮緣與細線之間。遮罩改用相同的取樣數，依像素覆蓋比例把線接到輪廓。已比對原視距及十倍放大畫面，取樣確認髮緣白點被接起，髮束內部的色塊保留。關閉抗鋸齒、2x、4x 和縮回單取樣擷取目標均有驗證。[放大對照](../Logs/HybridVfx1125/outline-comparison-10x.png) · [取樣](../Logs/HybridVfx1125/outline-pixel-check.txt)
+- 飛行水團沿實際水滴軌跡生成有厚度的網格，用曲面明暗和少量平面高光表現水形。碰撞的切向速度會帶動淺水波紋，停噴後由實際水深畫出水緣和色塊。普通火的曲面隨原有氣流彎曲，沿曲面帶出橘紅暗側和手繪亮芯，牆後仍畫細線。第一關以場景設定啟用這套效果。[固定視距實機片段](../Logs/HybridVfx1125/water-and-fire-in-level.gif) · [密集火區](../Logs/HybridVfx1125/walkthrough-outline/powder-014.png)
+- Unity 6000.5.0b9／D3D11 Windows v0.3.1 本機版建置成功。玩家版確認地板水沒有蒸汽、水碰普通火會產生蒸汽、檯面積水與櫃下遮擋正確，並重播走通接水、換粉、滅油鍋、取布丁、破門與撤離。水火測試與完整流程的水量差額均為零。已檢查原視距下噴射、轉向、落水和停噴殘留的畫面，使用者驗收待確認。[本機試玩版](../Builds/HybridVfx1125/FireRescue.exe) · [水火驗證](../Logs/HybridVfx1125/art-outline/results.txt) · [完整流程](../Logs/HybridVfx1125/walkthrough-outline/results.txt)
+
 ## 2026-11-24 — v0.3.1 Windows 試玩版
 
 - 公開比較左側使用 GitHub 已發布的 v0.3 玩家包，右側使用本輪的 v0.3.1 玩家包。兩邊錄製原相機下的噴水、收管與滅火，收管依各版實際脫開時刻對齊。影片畫面沒有另外加字，README 與 Release 使用同一份說明。[兩版對比](Validation/2026-11-24-v031/v030-v031-comparison.gif)
 - v0.3.1 Windows x64 ZIP 以 Unity 6000.5.0b9 建置，解壓後在 D3D11 確認版本，第一關救援、積水與檯面、實體軟管拉脫和回收都通過。ZIP 共 37,139,693 bytes，SHA-256 為 `488afe9b9c2509c3d4b58dd53586015eb697084580c639e393a930207a5af130`。[GitHub Release](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/tag/v0.3.1)
+
+## 2026-11-24 — 牆後火焰改畫細外框
+
+- 保留地面火和油鍋被牆遮住的實際形狀，改畫一個畫面像素寬的磚紅外輪廓。輪廓內看得見牆面，多簇火疊在一起時共用外緣。原視距取樣確認原先實色區域的 1,578 個像素都沒有再填色，油鍋與熄火後的顯示也通過。[上一版實色](../Logs/FireSilhouette1124/after/floor-on.png) · [同鏡頭線框](../Logs/FireContour1124/after/floor-on.png) · [取樣](../Logs/FireContour1124/pixel-checks.txt)
+- 使用者看過本輪線框畫面後肯定效果，因此保留在第一關。Unity 6000.5.0b9／D3D11 Windows v0.3 已建置，已檢查實機畫面，接水到撤離的第一關重播通過。[試玩版](../Builds/FireContour1124/FireRescue.exe) · [實機片段](../Logs/FireContour1124/fire-contours-in-level.gif) · [流程驗證](../Logs/FireContour1124/windows/results.txt)
+
+## 2026-11-24 — 牆後火焰改為單色剪影
+
+- 第一關角色靠牆沿用原本的局部淡牆。地面火與油鍋只在火焰被牆蓋住的像素畫磚紅色剪影，剪影直接取實際火焰形狀。露出牆面的部分繼續用原火焰材質，牆段與地面灰燼維持完整的遮擋關係。[前版淡牆](../Logs/FireLighting1124/final/in-level.png) · [同鏡頭單色版](../Logs/FireSilhouette1124/after/floor-on.png)
+- 實際畫面中，南牆只在五簇火的遮擋區新增 1,578 個同色像素。另測試前景物件遮住牆面、油鍋被牆遮住、全部熄火與角色貼牆的情況。熄火後畫面沒有剪影。[取樣](../Logs/FireSilhouette1124/pixel-checks.txt) · [角色淡牆](../Logs/FireSilhouette1124/after/player-cutaway.png)
+- Unity 6000.5.0b9／D3D11 Windows v0.3 已建置，第一關接水、換粉、滅油鍋、取布丁及撤離的重播通過。已檢視原視距下的實機畫面，使用者畫面驗收待確認。[Windows 試玩版](../Builds/FireSilhouette1124/FireRescue.exe) · [實機片段](../Logs/FireSilhouette1124/fire-silhouettes-in-level.gif) · [流程驗證](../Logs/FireSilhouette1124/windows/results.txt)
+
+## 2026-11-24 — 牆後火焰顯示與第一關打光
+
+- 固定鏡頭下，南牆原本會完整遮住旁邊五簇正在燃燒的地面火。牆面現在也讀取實際顯示的火焰位置，局部讓出遮住地面火和油鍋的牆段，保留牆底邊界與實體碰撞。相同鏡頭的南牆範圍由零個可見火色像素增至 1,588 個。熄滅後測得牆段恢復，另用被遮住的油鍋驗證個別牆段。[修改前](../Logs/FireLighting1124/before/in-level.png) · [修改後](../Logs/FireLighting1124/final/in-level.png) · [取樣與定向驗證](../Logs/FireLighting1124/pixel-check.txt)
+- 同場景試過不同主光角度與補光比例，選用較高的暖主光、偏冷的低強度補光和分方向環境光。陰影較短且較柔，白地板、米色牆和家具材質都能看出明暗。油鍋火亮時照亮附近檯面，熄滅時局部燈光跟著熄滅。[Lapsus Games 的燈光製作紀錄](https://unity.com/blog/how-to-create-atmospheric-environments-on-a-budget) · [熄滅後](../Logs/FireLighting1124/final/all-out.png)
+- Unity 6000.5.0b9／D3D11 Windows v0.3 已建置。使用玩家版重播走通接馬桶水、換粉、滅油鍋、取布丁及撤離。已檢視固定鏡頭下的牆後火焰、積水、灰燼與蘇打粉實機畫面，使用者驗收待確認。[Windows 試玩版](../Builds/FireLighting1124/FireRescue.exe) · [實機片段](../Logs/FireLighting1124/fire-lighting-in-level.gif) · [流程驗證](../Logs/FireLighting1124/windows/results.txt)
+
+## 2026-11-24 — 固定視角的牆面遮擋與布丁拾取
+
+- 在第一關重現南側牆面遮到角色只剩頭盔。固定鏡頭現在會在角色投影周圍局部淡開前方牆面，保留牆底邊界，角色走開後牆面恢復實色。實際移動仍會在南牆前停止。[修改前畫面](../Logs/SightPickup1124/before/wall.png) · [遊玩片段](../Logs/SightPickup1124/wall-cutaway-in-level.gif) · [Windows 取樣](../Logs/SightPickup1124/windows-sight/sequence-00025.png)
+- 布丁的平面拾取距離從 1.55 公尺加到 2.1 公尺，E 提示和拾取共用同一候選判定，交付距離維持 1.55 公尺。原本無遮擋也拿不到的兩個站位距離分別為 1.97 和 1.89 公尺，調整後兩處皆出現提示並成功拾取。隔牆、超出範圍和周圍仍有地面火的案例皆擋下拾取。[定向驗證](../Logs/SightPickup1124/after/results.txt)
+- Unity 6000.5.0b9／D3D11 Windows v0.3 已建置。玩家版跑通接水、換粉、拿布丁、交付與救援，正常玩家迴圈的拉管回收也通過。已檢視原視距下角色靠牆與離牆的畫面，使用者驗收待確認。[試玩版](../Builds/SightPickup1124/FireRescue.exe) · [第一關流程](../Logs/SightPickup1124/windows/results.txt) · [玩家迴圈](../Logs/SightPickup1124/windows-sight/results.txt)
+
+## 2026-11-24 — 火焰閃爍、灰燼、蘇打粉與收管
+
+- 用第一關重現火苗大量跳位。燃燒從 54 格變 55 格時，舊做法移走 31 個原本顯示的火苗。改為固定的燃燒格排序，新火苗按燃燒強度長出。相同試驗中保留原本 54 個火苗裡的 53 個，火舌繼續隨氣流擺動。[重現](../Logs/FirePowder1124/flash-before/results.txt) · [修正後](../Logs/FirePowder1124/flash-after/results.txt)
+- 火焰下方改為灰色灰燼，用固定的深淺灰塊和細碎屑表現。沿用實際燃燒區域，灰燼的高度及繪製順序都在地板水膜之下。同幀切換兩層，確認 184 個同時有灰燼與藍色積水的像素完全由水色覆蓋。[圖層取樣](../Logs/FirePowder1124/ash-layer-check.txt)
+- 蘇打粉以奶油色粉團與深暖灰細線呈現，實際撞擊點出現短暫粉塵。原視距檢查從起噴、命中油鍋到停噴後散去。正常 Windows 玩家版已開啟並操作瞄準，使用者畫面驗收待確認。[原視距實機片段](../Logs/FirePowder1124/powder-in-level.gif)
+- 調整 PhysX 接頭進管，無障礙時的最高持續進管速度由 3.67 m/s 到 7.11 m/s，10 m 直線回收由 3.06 秒到 1.66 秒。貼近牆與家具沿用標準速度，受阻或移動時使用較柔的拉力。第一關同路線脫開後回收由 3.10 秒到 2.35 秒。實測保留拉緊、脫開一次、停止供水及完全收回。[舊速對照](../Logs/FirePowder1124/native-control/results.txt) · [新速實機](../Logs/FirePowder1124/ash-native/results.txt) · [收管片段](../Logs/FirePowder1124/hose-in-level.gif)
+- Unity 6000.5.0b9／D3D11 Windows v0.3 已建置。從馬桶取水、清路、換粉、熄滅油鍋、交付布丁及破門救援的玩家重播通過。另驗證冷地不冒蒸汽、噴水碰火及水量帳。[Windows 試玩版](../Builds/FirePowder1124/FireRescue.exe) · [完整流程](../Logs/FirePowder1124/ash-walkthrough/results.txt) · [水火驗證](../Logs/FirePowder1124/ash-art/results.txt)
+
+## 2026-11-24 — 浴室配置與水火美術接入第一關
+
+- 依配置圖把洗衣機放左上、淋浴間放右上、馬桶放左下、洗手台放右下。縮窄洗手台與馬桶的進深以留下中間走道。馬桶原供水元件與接頭一同移位，實測接管射線和軟管淨空。[浴室碰撞檢查](../Logs/BathFireWater1124/bath-geometry.txt)
+- 第一關共用試作的畫法。水滴、水花和積水使用不透明藍色色塊和撞擊波紋，火舌依熱氣流偏轉並有紅橙外焰和金色內芯。地面熱區仍依實際燃燒格顯示。選擇性細描邊套在水火、角色、工具、軟管與水源，靠近可接水源顯示綠線。一般燃燒煙與碰水白蒸汽分別由燃燒和汽化觸發。
+- 第一關使用真實牆、門和家具的碰撞體做氣流邊界。熱傳輸每步共用一次計算結果，火舌使用有上限的網格池。獨立試作的關門擋熱、開門傳熱、風向、煙、綠線和水量帳回歸通過。[試作回歸](../Logs/BathFireWater1124/lab-regression/results.txt)
+- 固定鏡頭回看抓到廚房白色地板面層蓋住水色。水膜圖層貼到地板完成面上方，停噴後同位置取樣從白色改為可見的藍色水灘。[水膜取樣](../Logs/BathFireWater1124/floor-art-checks.txt)
+- Unity 6000.5.0b9／D3D11 Windows v0.3 實跑通過從馬桶接水到換蘇打粉、交付布丁與 NPC 救援。定向驗證冷地板積水、碰火才冒白蒸汽、檯面真實碰撞以及水碰油鍋的錯誤反應。已檢視固定鏡頭下的浴室及水火起噴、掃射、接觸和停噴畫面，使用者驗收待確認。[Windows 試玩版](../Builds/BathFireWater1124/FireRescue.exe) · [配置畫面](../Logs/BathFireWater1124/walkthrough/layout.png) · [實機片段](../Logs/BathFireWater1124/fire-water-in-level.gif) · [流程驗證](../Logs/BathFireWater1124/walkthrough/results.txt) · [水火驗證](../Logs/BathFireWater1124/art/results.txt) · [檯面與油鍋驗證](../Logs/BathFireWater1124/counter/results.txt)
+
+## 2026-11-24 — 第一關中央座位與固定鏡頭
+
+- 依平面配置圖將沙發橫放於客廳中央、朝向南側，圓凳放在右前側。調整兩件模型的比例，保留實體碰撞及沙發西側往浴室的走道。
+- 受困者改用第二版消防貓女。原布丁接收點移到新角色的手骨，沿用 Idle／Walk 驅動及受困者的任務設定。
+- 第一關使用固定的正交俯視鏡頭。16:9 與 4:3 均涵蓋屋子、獨立倉庫與救援出口。Windows v0.3 通過從馬桶接水到交付布丁、NPC 撤離的流程，驗證鏡頭位置與角度、布丁手骨附著及世界尺寸。已檢視開場、交付與撤離畫面，使用者驗收待確認。[Windows 試玩版](../Builds/LivingRoom1124/FireRescue.exe) · [實機配置](../Logs/LivingRoom1124/windows/layout.png) · [流程驗證](../Logs/LivingRoom1124/windows/results.txt)
+- 正常玩家迴圈的極限拉管、脫開與回收測試通過，最大重疊 0.0015 m。手動固定步進的同一探針在收管時量到地面重疊 0.0237 m，超過 0.020 m 門檻。舊配置的手動步進對照為 0.0038 m。[正常玩家迴圈](../Logs/LivingRoom1124/hose-native-loop/results.txt) · [手動步進](../Logs/LivingRoom1124/hose/results.txt) · [舊配置對照](../Logs/LivingRoom1124/hose-baseline/results.txt)
+
+## 2026-11-24 — 第一關家具與第二版消防員
+
+- 將沙發與圓凳擺在客廳，浴室加入洗手台、洗衣機與淋浴間，並換上新馬桶。新家具附對應的實體碰撞。九份團隊原檔保存在 `ArtSource/UserProvided/Team1124`，Unity 素材和 Prefab 在 `Assets/FireRescue/Art/UserProvided/Team1124`。
+- 主角換成消防員第二版，沿用原繪貼圖、骨架、步態和工具動作。凸鼻子消防員、消防貓女第二版與機器人消防員各自做成有骨架及 Idle／Walk 的 Prefab，未上色的模型先配基礎材質。
+- 實跑定位到淋浴間側板擋住馬桶互動。調整淋浴間、洗手台與洗衣機的配置，將新水箱接頭接到原供水座標，避免改變實體軟管在既有路線的拉扯。接管與管路淨空取樣通過。[接管檢查](../Logs/TeamAssets1124/connect-final.txt)
+- Unity 6000.5.0b9／D3D11 驗證新主角走路、持槍及持斧，四款骨架皆能帶動模型。Windows v0.3 家具角色試玩版實跑通過接馬桶水、換粉滅油鍋、交付布丁及破門救援。已看過原視距下的家具、接管噴水與 NPC 撤離畫面，使用者畫面驗收待確認。[Windows 試玩版](../Builds/TeamAssets1124/FireRescue.exe) · [實機畫面](../Logs/TeamAssets1124/release-player/frame006.png) · [角色預覽](../Logs/TeamAssets1124/after-cast.png) · [流程驗證](../Logs/TeamAssets1124/release-player/results.txt)
+
+## 2026-11-23 — 細化卡通水火
+
+- 火的外焰加入長短不同的分岔，裡面有順著火舌走向的橙金色帶與小面積亮芯。參考火焰案例的明暗對比，在原視距分清外焰和內芯。[GDC 2025 火焰簡報](https://media.gdcvault.com/gdc2025/Slides/Hsieh_ChihYu_MathButMake.pdf)
+- 水花加月牙形高光，積水依水量保有深淺色塊，向光處有淺色邊和幾道弧形反光。波紋選同位置當下最明顯的撞擊波峰，避免亮紋互相堆疊。[RiME 原作者的水效果](https://simont.artstation.com/projects/KOKkA4) · [Roystan 卡通水面圖](https://roystan.net/articles/toon-water/)
+- 在同一幀切換材質擷取前後圖，檢視原視距下的火舌偏轉、碰水、掃射和積水。Unity 6000.5.0b9／D3D11 定向測試通過，[Windows 美術試玩版](../Builds/FireWaterArtReview/FireRescue.exe) 已建置並載入場景，更新後的美術待使用者驗收。[同幀前後對照](../Logs/FirePhysicsReview/art-polish/fire-water-art-comparison.png) · [完整實機片段](../Logs/FirePhysicsReview/art-polish/polished-fire-water.gif) · [驗證結果](../Logs/FirePhysicsReview/art-polish/results.txt)
+
+## 2026-11-22 — 依物件底色描邊
+
+- 依使用者喜歡的色塊方向延伸描邊。水取色盤加深成深藍，火取外焰色加深成深紅橙，角色、水管和道具取各自材質與貼圖的底色加深。統一使用一個畫面像素的實線，靠近可操作水源時換同寬綠線。
+- Unity 6000.5.0b9／D3D11 定向測試通過。取樣確認飛行水滴與積水使用深藍，火使用深紅橙，頭髮是深棕，軟管依白布材質呈現灰線。火和水的填色以及場景牆門取樣區域零像素差異。已檢查原視距片段，更新後的描邊待使用者驗收。
+- [Windows 材質描邊試玩版](../Builds/FirePigmentOutlineReview/FireRescue.exe) 已建置並載入場景。[實機片段](../Logs/FirePhysicsReview/pigment-outline/material-colored-outlines.gif) · [程式驗證](../Logs/FirePhysicsReview/pigment-outline/results.txt) · [像素檢查](../Logs/FirePhysicsReview/pigment-outline/material-outline-checks.txt)
+
+## 2026-11-22 — 不透明水火色塊
+
+- 獨立試玩場啟用不透明水火材質。水滴和水花用分層藍色，積水深淺取自實際水量，白色波紋由實際撞擊帶出。火舌用紅橙外焰和黃色內芯，形狀跟著熱氣流和燃燒強度。色塊遮罩也寫入深度，依場景遮擋繪製。
+- 一個畫面像素的輪廓改為實色藍灰，靠近可操作水源時以原候選規則換綠色。原視距檢查了火舌偏轉、噴水接觸、掃射轉向與停噴留下的積水。取樣確認水、火與描邊為實色，場景牆門和地板的取樣區域零像素差異。
+- Unity 6000.5.0b9／D3D11 定向測試通過，[Windows 色塊試玩版](../Builds/FireColorBlockReview/FireRescue.exe) 已建置並載入場景，使用者外觀驗收待確認。[實機片段](../Logs/FirePhysicsReview/color-blocks/cartoon-fire-water.gif) · [程式驗證](../Logs/FirePhysicsReview/color-blocks/results.txt) · [像素檢查](../Logs/FirePhysicsReview/color-blocks/opaque-palette-checks.txt)
+
+## 2026-11-22 — 半透明描邊
+
+- 一個畫面像素的輪廓改用深灰半透明混色。水滴、積水及火焰的輪廓也乘上材質本身的不透明度，在水滴變薄和火尖淡去時平滑減弱。靠近可操作水源時依既有候選換成綠線。
+- Unity 6000.5.0b9／D3D11 定向測試通過，取樣確認火和積水的描邊比角色更淡，牆門與地板邊緣取樣區域零像素差異。已檢查原視距的噴水、接觸與停噴實機畫面，使用者畫面驗收待確認。
+- [Windows 半透明描邊試玩版](../Builds/FireOutlineSoftReview/FireRescue.exe) 已建置並載入場景。[實機片段](../Logs/FirePhysicsReview/outline-soft/fire-and-water-soft-outline.gif) · [程式驗證](../Logs/FirePhysicsReview/outline-soft/results.txt) · [像素檢查](../Logs/FirePhysicsReview/outline-soft/outline-opacity-checks.txt)
+
+## 2026-11-22 — 縮小描邊範圍並統一線寬
+
+- 描邊只套用主角、工具、實體軟管、可操作水源、水與火。牆、門片、地板、檯面和純擺設使用原本的場景材質。角色模型、水和火寫入同一張可見輪廓遮罩，由相機畫出一個畫面像素的細線。綠色沿用黑線的輪廓寬度，依照現有接管候選切換。
+- Unity 6000.5.0b9／D3D11 定向實跑通過。用相同時間點的實機畫面檢查，牆、門片、檯面與地板邊緣的取樣區域零像素差異，主角、火、水管和積水的取樣處各有一個全色描邊像素。馬桶改綠時 156 個變色像素皆落在原黑描邊位置。代理已檢視原視距片段，使用者畫面驗收待確認。
+- [Windows 細描邊試玩版](../Builds/FireOutlineReview/FireRescue.exe) 已建置並實際載入場景。[無文字實機片段](../Logs/FirePhysicsReview/outline-uniform/fire-and-water-uniform-outline.gif) · [程式驗證](../Logs/FirePhysicsReview/outline-uniform/results.txt) · [像素檢查](../Logs/FirePhysicsReview/outline-uniform/rendered-outline-checks.txt)
+
+## 2026-11-22 — 熱氣流與描邊試作
+
+- 新增 `FirePhysicsReview.unity`，以原本水火測試場、角色模型、相機與照明驗收。普通地面火沿用 `FireField` 燃料與滅火，額外以固定時間步進計算熱量傳遞和浮升。真實牆門 Collider 約束傳熱，門打破後更新邊界。火舌各高度讀取流速改變輪廓，深色煙跟隨局部流場，水接觸的白蒸汽沿用既有水量反應。
+- 主角、工具、實體軟管、牆門和道具使用細黑輪廓。火舌、在途水與積水依各自的透明遮罩描邊。水源沿用接管距離、遮擋與候選判定，玩家靠近時輪廓改綠，離開後回到黑色。
+- Unity 6000.5.0b9／D3D11 定向實跑通過。驗證閉門擋熱與開門延燒、燃料耗盡、風向反轉、實際接管與噴水、積水留存與水量帳，以及靠近與離開時的描邊切換。代理已檢視原視距連續畫面。火舌仍可微調群聚輪廓，使用者畫面驗收待確認。[實機片段](../Logs/FirePhysicsReview/fire-and-outlines.gif) · [程式驗證](../Logs/FirePhysicsReview/results.txt)
+- [獨立 Windows 試玩版](../Builds/FirePhysicsReview/FireRescue.exe) 已完成建置並載入場景，D3D11 與 PhysX 初始化通過。右鍵噴水，`1`、`2`、`3` 切換測試風向，`R` 重開試驗場。
 
 ## 2026-11-21 — v0.3 更新說明
 

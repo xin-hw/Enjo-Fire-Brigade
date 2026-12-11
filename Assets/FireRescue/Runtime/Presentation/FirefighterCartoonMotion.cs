@@ -22,9 +22,10 @@ namespace FireRescue
         [SerializeField] Quaternion leftFootRotation,rightFootRotation;
         [SerializeField] float stride=.92f;
         [Header("Visual grip calibration (mount-local wrist positions)")]
-        [SerializeField] Vector3 hoseLeftWrist=new Vector3(-.10f,.005f,-.045f);
-        [SerializeField] Vector3 hoseRightWrist=new Vector3(.07f,-.015f,-.07f);
+        [SerializeField] Vector3 hoseLeftWrist=new Vector3(-.083f,.028f,.012f);
+        [SerializeField] Vector3 hoseRightWrist=new Vector3(.064f,-.018f,-.075f);
         [SerializeField] Vector3 axeRightWrist=new Vector3(.04f,.075f,0);
+        static readonly Vector3 NozzleMuzzle = new(0,.090184f,.270324f);
         Vector3 lastPosition;
         Vector3 gaitDirection=Vector3.forward;
         float phase,amount,turnLean,lastYaw;
@@ -42,7 +43,7 @@ namespace FireRescue
         public float AxePoseBlend=>axeBlend;
         public float SprayBraceBlend=>sprayBlend;
         public bool AutomaticTick {get;set;}=true;
-        public Vector3 VisualMuzzlePosition=>nozzleMount?nozzleMount.TransformPoint(new Vector3(0,.090184f,.270324f)):transform.position;
+        public Vector3 VisualMuzzlePosition=>nozzleMount?nozzleMount.TransformPoint(NozzleMuzzle):transform.position;
         public void Initialize(Transform root,Transform rig,FirefighterTools toolOwner,PlayerCarryInteraction itemOwner,Transform nozzle,Transform axe)
         {
             RestoreRig();
@@ -144,10 +145,13 @@ namespace FireRescue
             Vector3 leftTarget=leftIdle,rightTarget=rightIdle;
             if(nozzleMount)
             {
-                // Gameplay muzzle/inlet remain independent. Recoil is visual-only and <1cm.
-                float recoil=sprayBlend*(.006f+Mathf.Sin(poseClock*24)*.002f);
-                nozzleMount.localPosition=new Vector3(.02f,.76f+bounce*.12f,.23f-recoil)+new Vector3(0,-.09f,-.035f)*(1-hoseBlend);
-                nozzleMount.localRotation=Quaternion.Euler(0,0,-turnLean*.7f*hoseBlend);
+                // Roll about the barrel, not the handle: the visible muzzle and inlet stay on the fixed gameplay anchors.
+                float roll = (5f - sprayBlend * 3f - turnLean * 1.4f + sprayBlend * Mathf.Sin(poseClock * 22f) * .65f) * hoseBlend;
+                nozzleMount.localRotation = Quaternion.AngleAxis(roll, Vector3.forward);
+                Vector3 muzzle = nozzleMount.parent.InverseTransformPoint(emitter ? emitter.NozzlePosition :
+                    nozzleMount.parent.TransformPoint(nozzleRestPosition + NozzleMuzzle));
+                nozzleMount.localPosition = muzzle - nozzleMount.localRotation * NozzleMuzzle +
+                    new Vector3(0,-.09f,-.035f) * (1-hoseBlend);
                 leftTarget=Vector3.Lerp(leftTarget,nozzleMount.TransformPoint(hoseLeftWrist),hoseBlend);
                 rightTarget=Vector3.Lerp(rightTarget,nozzleMount.TransformPoint(hoseRightWrist),hoseBlend);
             }
@@ -173,8 +177,8 @@ namespace FireRescue
             Solve(rightUpper,rightLower,rightHand,rightTarget,actor.right-actor.forward*.25f);
             if(nozzleMount)
             {
-                OrientHand(leftHand,leftPalmAxis,leftHandRest,nozzleMount.TransformDirection(new Vector3(1,.05f,.45f)),hoseBlend);
-                OrientHand(rightHand,rightPalmAxis,rightHandRest,nozzleMount.TransformDirection(new Vector3(-1,.1f,.7f)),hoseBlend);
+                OrientHand(leftHand,leftPalmAxis,leftHandRest,nozzleMount.TransformDirection(new Vector3(1,.3f,.2f)),hoseBlend);
+                OrientHand(rightHand,rightPalmAxis,rightHandRest,nozzleMount.TransformDirection(new Vector3(-.85f,.08f,.5f)),hoseBlend);
             }
             if(axePivot)OrientHand(rightHand,rightPalmAxis,rightHandRest,axePivot.TransformDirection(-Vector3.right),axeBlend);
             LeftGripError=Vector3.Distance(leftHand.position,leftTarget);RightGripError=Vector3.Distance(rightHand.position,rightTarget);

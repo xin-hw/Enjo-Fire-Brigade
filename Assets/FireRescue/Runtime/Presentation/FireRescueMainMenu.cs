@@ -1,0 +1,512 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace FireRescue
+{
+    public sealed class FireRescueMainMenu : MonoBehaviour
+    {
+        public const string FirstLevel = "FirstReview1027";
+        const string VolumeKey = "FireRescue.MasterVolume";
+        const string FullScreenKey = "FireRescue.FullScreen";
+        const float ReleaseLeadTime = .14f;
+
+        [SerializeField] Texture2D titleArt;
+        [SerializeField] Texture2D selectionArt;
+        [SerializeField] Texture2D[] skinPreviews;
+        internal const string MenuScene = "MainMenu";
+        static bool returnToSelection;
+
+        internal static void LoadSelection()
+        {
+            returnToSelection = true;
+            SceneManager.LoadScene(MenuScene);
+        }
+
+        static readonly Rect Composition = new(0, 0, 1920, 1080);
+        static readonly Color Ink = new Color32(55, 31, 26, 255);
+        static readonly Color Ivory = new Color32(255, 244, 229, 255);
+        static readonly Color LabelOutline = new(0.09f, 0.09f, 0.09f, .9f);
+        static readonly Color SliderInk = new Color32(63, 63, 63, 255);
+        static readonly Vector2[] TextOutlineOffsets = { new(-1, 0), new(1, 0), new(0, -1), new(0, 1) };
+        static readonly string[] MenuItems = { "開始遊玩", "設定", "離開遊戲" };
+        static readonly Rect[] HomePills = { new(75, 470, 320, 72), new(75, 559, 320, 72), new(75, 648, 320, 72) };
+        static readonly Rect[] SettingsPills = { default, new(107, 609, 344, 59), new(107, 703, 344, 67) };
+        static readonly Rect[] SkinPills =
+        {
+            new(75, 464, 192, 68), new(285, 464, 192, 68),
+            new(75, 550, 192, 68), new(285, 550, 192, 68),
+            new(75, 652, 144, 70), new(238, 652, 239, 70)
+        };
+        const int SkinBack = 4;
+        const int SkinPlay = 5;
+        static readonly Rect SettingsPanel = new(75, 404, 409, 400);
+        static readonly int LensRectsId = Shader.PropertyToID("_LensRect");
+        static readonly int LensStylesId = Shader.PropertyToID("_LensStyle");
+        static readonly int LensLightsId = Shader.PropertyToID("_LensLight");
+        static readonly int LensCountId = Shader.PropertyToID("_LensCount");
+
+        readonly Vector4[] lensRects = new Vector4[6];
+        readonly Vector4[] lensStyles = new Vector4[6];
+        readonly Vector4[] lensLights = new Vector4[6];
+        readonly DropMotion[] drops = { new(), new(), new(), new(), new(), new() };
+        readonly Rect[] animatedPills = new Rect[6];
+        Material glass;
+        RenderTexture composition;
+        Vector2 pointer;
+        int pressedIndex = -1;
+        int pendingIndex = -1;
+        float keyReleaseTime;
+        float actionTime;
+        bool glassDirty = true;
+
+        Font font;
+        GUIStyle label;
+        GUIStyle heading;
+        GUIStyle detail;
+        GUIStyle action;
+        GUIStyle sliderTrack;
+        GUIStyle sliderThumb;
+        float volume;
+        bool fullscreen;
+        bool settingsOpen;
+        bool choosingSkin;
+        int chosenSkin;
+        bool starting;
+        bool keyboardFocus;
+        int selection;
+
+        void Awake()
+        {
+            font = Font.CreateDynamicFontFromOSFont("Microsoft JhengHei", 32);
+            volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
+            AudioListener.volume = volume;
+            fullscreen = PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) != 0;
+            if (Screen.fullScreen != fullscreen)
+                Screen.fullScreen = fullscreen;
+
+            var lens = Resources.Load<Shader>("MenuLiquidGlass");
+            if (titleArt && lens && lens.isSupported)
+            {
+                glass = new Material(lens);
+                composition = new RenderTexture(1600, 900, 0) { name = "Menu glass over title art" };
+            }
+            if (returnToSelection)
+            {
+                returnToSelection = false;
+                ShowSkinSelection(true);
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (font)
+                Destroy(font);
+            if (glass)
+                Destroy(glass);
+            if (composition)
+                Destroy(composition);
+        }
+
+        void OnApplicationQuit() => PlayerPrefs.Save();
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                pressedIndex = -1;
+        }
+
+        void Update()
+        {
+            float now = Time.unscaledTime;
+            if (keyReleaseTime > 0 && now >= keyReleaseTime)
+            {
+                pressedIndex = -1;
+                keyReleaseTime = 0;
+            }
+            if (pendingIndex >= 0 && now >= actionTime)
+            {
+                int index = pendingIndex;
+                pendingIndex = -1;
+                Activate(index);
+            }
+        }
+
+        void OnGUI()
+        {
+            if (label == null)
+                CreateStyles();
+
+            Fill(new Rect(0, 0, Screen.width, Screen.height), Ink, 0);
+            var previous = GUI.matrix;
+            float scale = Mathf.Min(Screen.width / Composition.width, Screen.height / Composition.height);
+            Vector3 offset = new((Screen.width - Composition.width * scale) * .5f,
+                (Screen.height - Composition.height * scale) * .5f, 0);
+            GUI.matrix = Matrix4x4.TRS(offset, Quaternion.identity, new Vector3(scale, scale, 1));
+
+            var input = Event.current;
+            pointer = input.mousePosition;
+            if (input.type == EventType.MouseUp && input.button == 0)
+                pressedIndex = -1;
+            HandleKeyboard(input);
+            if (input.type == EventType.Repaint)
+            {
+                PaintGlass();
+                var artwork = composition ? (Texture)composition : CurrentArtwork;
+                if (artwork)
+                    GUI.DrawTexture(Composition, artwork, ScaleMode.StretchToFill);
+            }
+            if (settingsOpen)
+                DrawSettings();
+            else if (choosingSkin)
+                DrawSkinSelection();
+            else
+                DrawHome();
+            GUI.matrix = previous;
+        }
+
+        void CreateStyles()
+        {
+            label = new GUIStyle(GUI.skin.label)
+            {
+                font = font,
+                fontStyle = FontStyle.Bold,
+                fontSize = 31,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = Ink }
+            };
+            heading = new GUIStyle(label) { fontSize = 46 };
+            detail = new GUIStyle(label) { fontSize = 25 };
+            action = new GUIStyle(label)
+            {
+                padding = new RectOffset(30, 28, 0, 0),
+                hover = { textColor = Ink },
+                active = { textColor = Ink }
+            };
+            sliderTrack = new GUIStyle { fixedHeight = 24 };
+            sliderThumb = new GUIStyle { fixedWidth = 30, fixedHeight = 30 };
+        }
+
+        void DrawHome()
+        {
+            for (int index = 0; index < MenuItems.Length; index++)
+                Pill(HomePills[index], MenuItems[index], index, arrow: index == 0);
+        }
+
+        Texture2D CurrentArtwork => choosingSkin && selectionArt ? selectionArt : titleArt;
+
+        void DrawSkinSelection()
+        {
+            DrawPillText(new Rect(75, 369, 400, 70), "選擇消防員造型", heading);
+            if (Event.current.type == EventType.Repaint && skinPreviews != null &&
+                chosenSkin < skinPreviews.Length && skinPreviews[chosenSkin])
+            {
+                GUI.DrawTexture(new Rect(515, 406, 370, 468), skinPreviews[chosenSkin], ScaleMode.ScaleToFit);
+            }
+            for (int i = 0; i < FirefighterSkin.Names.Length; i++)
+            {
+                Pill(SkinPills[i], FirefighterSkin.Names[i], i);
+                if (Event.current.type == EventType.Repaint && chosenSkin == i)
+                {
+                    Rect shape = animatedPills[i];
+                    Fill(new Rect(shape.xMax - 22, shape.center.y - 5, 10, 10), Color.white, 5);
+                }
+            }
+            Pill(SkinPills[SkinBack], "返回", SkinBack);
+            Pill(SkinPills[SkinPlay], starting ? "載入中…" : "進入第一關", SkinPlay);
+        }
+
+        void DrawSettings()
+        {
+            if (!composition)
+                Fill(SettingsPanel, Ivory, 38);
+            GUI.Label(new Rect(107, 427, 335, 62), "設定", heading);
+            GUI.Label(new Rect(107, 506, 215, 38), "總音量", detail);
+            detail.alignment = TextAnchor.MiddleRight;
+            GUI.Label(new Rect(330, 506, 120, 38), $"{Mathf.RoundToInt(volume * 100)}%", detail);
+            detail.alignment = TextAnchor.MiddleLeft;
+
+            Rect slider = new(107, 553, 344, 30);
+            if (keyboardFocus && selection == 0)
+                Fill(new Rect(slider.x - 7, slider.y - 6, slider.width + 14, 42),
+                    new Color32(247, 214, 188, 255), 21);
+            Rect track = new(slider.x + 15, slider.center.y - 4, slider.width - 30, 8);
+            Fill(track, new Color32(224, 200, 183, 255), 4);
+            Fill(new Rect(track.x, track.y, track.width * volume, track.height), SliderInk, 4);
+            Fill(new Rect(track.x + track.width * volume - 14, slider.y + 1, 28, 28), SliderInk, 14);
+            float adjusted = GUI.HorizontalSlider(slider, volume, 0, 1, sliderTrack, sliderThumb);
+            if (!Mathf.Approximately(adjusted, volume))
+                SetVolume(adjusted);
+
+            Pill(SettingsPills[1], fullscreen ? "全螢幕　開" : "全螢幕　關", 1);
+            Pill(SettingsPills[2], "返回", 2);
+        }
+
+        void PaintGlass()
+        {
+            int lensCount = 0;
+            if (settingsOpen)
+                WriteLens(lensCount++, SettingsPanel, 38, true, 0, false, SettingsPanel.center);
+
+            Rect[] layout = settingsOpen ? SettingsPills : choosingSkin ? SkinPills : HomePills;
+            for (int i = settingsOpen ? 1 : 0; i < layout.Length; ++i)
+            {
+                Rect rest = layout[i];
+                bool focused = keyboardFocus ? selection == i : rest.Contains(pointer);
+                bool held = pressedIndex == i;
+                Vector2 light = keyboardFocus ? rest.center : pointer;
+                var drop = drops[i];
+                drop.Step(rest, light, held, focused, Mathf.Min(.045f, Time.unscaledDeltaTime));
+                Rect shape = animatedPills[i] = drop.Shape(rest);
+                bool marked = choosingSkin && i == chosenSkin;
+                WriteLens(lensCount++, shape, shape.height * .5f, settingsOpen,
+                    Mathf.Clamp01(drop.Expansion + .19f * drop.Focus), marked || keyboardFocus && focused, drop.Light);
+            }
+
+            if (!composition || (!glassDirty && composition.IsCreated()))
+                return;
+
+            glassDirty = false;
+            glass.SetInt(LensCountId, lensCount);
+            glass.SetVectorArray(LensRectsId, lensRects);
+            glass.SetVectorArray(LensStylesId, lensStyles);
+            glass.SetVectorArray(LensLightsId, lensLights);
+            var previous = RenderTexture.active;
+            Graphics.Blit(CurrentArtwork, composition, glass);
+            RenderTexture.active = previous;
+        }
+
+        void WriteLens(int slot, Rect shape, float radius, bool overSettings, float energy, bool focused, Vector2 light)
+        {
+            Vector4 rect = new(shape.center.x, shape.center.y, shape.width * .5f, shape.height * .5f);
+            Vector4 style = new(radius, overSettings ? 1 : 0, energy, focused ? 1 : 0);
+            Vector4 lighting = new(light.x, light.y, 0, 0);
+            glassDirty |= lensRects[slot] != rect || lensStyles[slot] != style || lensLights[slot] != lighting;
+            lensRects[slot] = rect;
+            lensStyles[slot] = style;
+            lensLights[slot] = lighting;
+        }
+
+        void Pill(Rect rest, string title, int index, bool arrow = false)
+        {
+            var input = Event.current;
+            if (input.type == EventType.MouseDown && input.button == 0 && rest.Contains(pointer)
+                && pendingIndex < 0 && !starting)
+                pressedIndex = index;
+            if (GUI.Button(rest, GUIContent.none, GUIStyle.none) && pendingIndex < 0 && !starting)
+            {
+                selection = index;
+                QueueAction(index);
+            }
+
+            if (input.type != EventType.Repaint)
+                return;
+            Rect rect = animatedPills[index];
+            if (!composition)
+                GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
+                    new Color(1, 1, 1, .72f), 1.5f, rect.height * .5f);
+            DrawPillText(rect, title, action);
+            if (arrow)
+                DrawPillText(new Rect(rect.xMax - 62, rect.y, 45, rect.height), "→", label);
+        }
+
+        void DrawPillText(Rect rect, string title, GUIStyle style)
+        {
+            if (!settingsOpen)
+            {
+                style.normal.textColor = LabelOutline;
+                foreach (var offset in TextOutlineOffsets)
+                    GUI.Label(new Rect(rect.position + offset, rect.size), title, style);
+            }
+            style.normal.textColor = settingsOpen ? Ink : Color.white;
+            GUI.Label(rect, title, style);
+            style.normal.textColor = Ink;
+        }
+
+        void QueueAction(int index)
+        {
+            pendingIndex = index;
+            actionTime = Time.unscaledTime + ReleaseLeadTime;
+        }
+
+        sealed class DropMotion
+        {
+            float velocity;
+            Vector2 pull;
+            public float Expansion { get; private set; }
+            public float Focus { get; private set; }
+            public Vector2 Light { get; private set; }
+
+            public void Step(Rect rest, Vector2 light, bool held, bool focused, float dt)
+            {
+                // Closed-form damped spring retains the release overshoot at varying frame rates.
+                const float damping = 19f;
+                const float frequency = 28f;
+                float target = held ? 1 : 0;
+                float displacement = Expansion - target;
+                float wave = (velocity + damping * displacement) / frequency;
+                float cosine = Mathf.Cos(frequency * dt);
+                float sine = Mathf.Sin(frequency * dt);
+                float decay = Mathf.Exp(-damping * dt);
+                float offset = displacement * cosine + wave * sine;
+                Expansion = target + decay * offset;
+                velocity = decay * (frequency * (-displacement * sine + wave * cosine) - damping * offset);
+                if (!held && Mathf.Abs(Expansion) < .001f && Mathf.Abs(velocity) < .025f)
+                    Expansion = velocity = 0;
+
+                float approach = 1 - Mathf.Exp(-23 * dt);
+                Focus = Mathf.MoveTowards(Focus, focused ? 1 : 0, dt * 9);
+                Vector2 attraction = Vector2.ClampMagnitude((light - rest.center) * .13f, 11);
+                pull = Vector2.Lerp(pull, held ? attraction : Vector2.zero, approach);
+                if (!held && pull.sqrMagnitude < .0025f)
+                    pull = Vector2.zero;
+                Light = focused || held ? light : rest.center;
+            }
+
+            public Rect Shape(Rect rest)
+            {
+                Vector2 size = new(rest.width * (1 + .092f * Expansion + .014f * Focus),
+                    rest.height * (1 + .21f * Expansion + .031f * Focus));
+                Vector2 center = rest.center + pull - Vector2.up * (3 * Expansion + Focus);
+                return new Rect(center - size * .5f, size);
+            }
+        }
+
+        static void Fill(Rect rect, Color color, float radius)
+        {
+            if (rect.width > 0 && rect.height > 0)
+                GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, radius);
+        }
+
+        void HandleKeyboard(Event input)
+        {
+            if (input.type == EventType.MouseMove || input.type == EventType.MouseDown)
+                keyboardFocus = false;
+            if (input.type != EventType.KeyDown || starting || pendingIndex >= 0)
+                return;
+
+            switch (input.keyCode)
+            {
+                case KeyCode.LeftArrow when choosingSkin:
+                case KeyCode.RightArrow when choosingSkin:
+                case KeyCode.UpArrow when choosingSkin:
+                case KeyCode.DownArrow when choosingSkin:
+                    int row = selection / 2;
+                    int column = selection % 2;
+                    if (input.keyCode == KeyCode.LeftArrow) column = 0;
+                    else if (input.keyCode == KeyCode.RightArrow) column = 1;
+                    else if (input.keyCode == KeyCode.UpArrow) row = Mathf.Max(0, row - 1);
+                    else row = Mathf.Min(2, row + 1);
+                    selection = row * 2 + column;
+                    keyboardFocus = true;
+                    break;
+                case KeyCode.Tab:
+                case KeyCode.DownArrow:
+                case KeyCode.UpArrow:
+                    bool backwards = input.keyCode == KeyCode.UpArrow || input.shift;
+                    int count = choosingSkin ? SkinPills.Length : 3;
+                    selection = keyboardFocus ? (selection + (backwards ? count - 1 : 1)) % count : backwards ? count - 1 : 0;
+                    keyboardFocus = true;
+                    break;
+                case KeyCode.Return:
+                case KeyCode.KeypadEnter:
+                    if (!settingsOpen || selection != 0)
+                    {
+                        keyboardFocus = true;
+                        pressedIndex = selection;
+                        keyReleaseTime = Time.unscaledTime + .075f;
+                        QueueAction(selection);
+                        actionTime += .075f;
+                    }
+                    break;
+                case KeyCode.LeftArrow when settingsOpen && selection == 0:
+                case KeyCode.RightArrow when settingsOpen && selection == 0:
+                    keyboardFocus = true;
+                    SetVolume(volume + (input.keyCode == KeyCode.RightArrow ? .05f : -.05f));
+                    break;
+                case KeyCode.Escape when settingsOpen:
+                    ShowSettings(false);
+                    break;
+                case KeyCode.Escape when choosingSkin:
+                    ShowSkinSelection(false);
+                    break;
+                default:
+                    return;
+            }
+            input.Use();
+        }
+
+        void Activate(int index)
+        {
+            if (choosingSkin)
+            {
+                if (index == SkinBack)
+                    ShowSkinSelection(false);
+                else if (index == SkinPlay)
+                {
+                    FirefighterSkin.Save(chosenSkin);
+                    starting = true;
+                    SceneManager.LoadSceneAsync(FirstLevel);
+                }
+                else
+                    chosenSkin = index;
+                return;
+            }
+
+            if (settingsOpen)
+            {
+                if (index == 1)
+                    ToggleFullscreen();
+                else if (index == 2)
+                    ShowSettings(false);
+                return;
+            }
+
+            switch (index)
+            {
+                case 0:
+                    ShowSkinSelection(true);
+                    break;
+                case 1:
+                    ShowSettings(true);
+                    break;
+                case 2:
+                    Application.Quit();
+                    break;
+            }
+        }
+
+        void ShowSkinSelection(bool open)
+        {
+            choosingSkin = open;
+            if (open)
+                chosenSkin = FirefighterSkin.SavedIndex;
+            selection = open ? chosenSkin : 0;
+            pressedIndex = -1;
+            glassDirty = true;
+        }
+
+        void ShowSettings(bool open)
+        {
+            settingsOpen = open;
+            glassDirty = true;
+            pressedIndex = -1;
+            selection = open ? 0 : 1;
+            if (!open)
+                PlayerPrefs.Save();
+        }
+
+        void SetVolume(float value)
+        {
+            volume = Mathf.Clamp01(value);
+            AudioListener.volume = volume;
+            PlayerPrefs.SetFloat(VolumeKey, volume);
+        }
+
+        void ToggleFullscreen()
+        {
+            fullscreen = !fullscreen;
+            Screen.fullScreen = fullscreen;
+            PlayerPrefs.SetInt(FullScreenKey, fullscreen ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+}

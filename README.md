@@ -1,8 +1,8 @@
-# 炎上消防隊 v0.4
+# 炎上消防隊 v0.4.1
 
 ## 下載方法
 
-[下載 Windows x64 ZIP](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/download/v0.4/FireRescue-v0.4-Windows-x64.zip)，完整解壓縮後執行 `FireRescue.exe`
+[下載 Windows x64 ZIP](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/download/v0.4.1/FireRescue-v0.4.1-Windows-x64.zip)，完整解壓縮後執行 `FireRescue.exe`
 
 ## 操作
 
@@ -14,24 +14,18 @@
 | 右鍵 | 裝備噴槍／接管／噴射 |
 | E | 接管／拔管、拿書／交書 |
 | 滑鼠側鍵（按住） | 顯示可以接管的資源 |
+| Esc | 暫停，可繼續遊戲或結束本局回選角 |
 | R | 重新開始 |
 
-## 與 v0.3.1 的差異
+## 與 v0.4 的差異
 
-### 第一關通關示範
+- 新增開始畫面，透明膠囊按下會像水滴一樣鼓起再回彈
+- 可以選消防員、消防貓女、機器人和凸鼻子，四個角色有各自的模型、骨架和貼圖
+- 選角時能預覽角色，進關後想換角可以暫停回選角
+- 重做角色走路、握斧和拿噴槍的動作，現在右手握後段、左手托槍身
+- 修好機器人持槍時眼睛跑到臉旁的問題
+- 油膩男子頭上的玫瑰改成紅色
+- 浴室和書房換上新家具，床移到書房左上
+- 汽水的風線更集中，掃射時更容易看清方向
 
-https://github.com/user-attachments/assets/8ed8e8e9-32aa-4740-8933-121744ba1f12
-
-[下載原始 MP4](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/download/v0.4/FireRescue-v0.4-Clear-Demo.mp4)
-
-- 第一關從送布丁改成救油膩男子，幫他滅火後就能接他的汽水，去書房滅掉電腦再拿書回來給他
-- 普通火是紅色，用水會冒白蒸汽
-- 油類火是橘色，用水會冒黑煙，火勢也會變大
-- 電器是帶白色火星的藍火，電腦的火會慢慢燒到門口，要先用汽水的二氧化碳清出路
-- 冰箱一直燒的話，火苗會往旁邊的地板延伸
-- 蘇打粉改成半透明的扇形粉霧，現在可以噴到沙發扶手，沙發也能用水滅
-- 汽水噴出的氣流用線條表現，火碰到氣流會順著吹的方向偏
-- 右上角用水滴、粉袋和汽水瓶顯示剩餘量，馬桶會補水，粉和汽水用完就沒了
-- 按住滑鼠側鍵，場景會慢慢變灰，可以接管的資源會亮金色
-- 男子頭上會一直顯示交書要求，交書後打勾
-- 拔管或把管子拉脫時，管子會直接收起來
+[選角實機截圖](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/download/v0.4.1/FireRescue-v0.4.1-Skin-Select.jpg) · [機器人持槍實機截圖](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/download/v0.4.1/FireRescue-v0.4.1-Nozzle.png)

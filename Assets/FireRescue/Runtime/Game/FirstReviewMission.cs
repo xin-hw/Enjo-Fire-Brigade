@@ -16,10 +16,11 @@ namespace FireRescue
         [SerializeField] bool requireAllFiresOut=true;
         [SerializeField] BookRescueSequence bookRescue;
         public bool AutomaticTick { get; set; }=true;
+        public bool IsPaused { get; internal set; }
         public float Remaining { get; private set; }=60;
         public Status CurrentStatus { get; private set; }
-        public bool CanDeliver => CurrentStatus==Status.Active && Remaining>0;
-        public bool AllowsInput => CurrentStatus==Status.Active || CurrentStatus==Status.Evacuating;
+        public bool CanDeliver => !IsPaused && CurrentStatus==Status.Active && Remaining>0;
+        public bool AllowsInput => !IsPaused && (CurrentStatus==Status.Active || CurrentStatus==Status.Evacuating);
         public int CompletionCount { get; private set; }
         public Failure FailureCause {get;private set;}
         public ObjectFire OilFire => oilFire;
@@ -38,7 +39,7 @@ namespace FireRescue
         void Update(){if(AutomaticTick)Tick(Time.deltaTime);}
         public void Tick(float dt)
         {
-            if(float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0) return;
+            if(IsPaused||float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0) return;
             if(CurrentStatus==Status.Active)
             {
                 Remaining=Mathf.Max(0,Remaining-dt);

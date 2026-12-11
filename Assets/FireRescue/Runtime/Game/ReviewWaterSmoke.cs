@@ -766,15 +766,22 @@ namespace FireRescue
             yield return Walk(new Vector3(.45f, .1f, .18f));
         }
 
-        IEnumerator Walk(Vector3 target, float tolerance = .085f)
+        IEnumerator Walk(Vector3 target, float tolerance = .085f, string captureLabel = null)
         {
+            bool record = captureEvidence && captureLabel != null;
+            int frame = 0;
+            if (record) Capture($"{captureLabel}-{frame++:D3}");
             for (int i = 0; i < 420 && mission.AllowsInput; i++)
             {
                 Vector3 delta = target - input.transform.position;
                 Vector2 planar = new(delta.x, delta.z);
                 if (planar.magnitude < tolerance) break;
                 Step(Vector2.ClampMagnitude(planar * 4f, 1f), target);
-                if (nativePlayerLoop || i % 4 == 3) yield return null;
+                if (nativePlayerLoop || i % 4 == 3)
+                {
+                    yield return null;
+                    if (record && i % 4 == 3) Capture($"{captureLabel}-{frame++:D3}");
+                }
             }
             Vector3 error = target - input.transform.position;
             Need(new Vector2(error.x,error.z).magnitude < Mathf.Max(.15f, tolerance) && !contact.IsDead,

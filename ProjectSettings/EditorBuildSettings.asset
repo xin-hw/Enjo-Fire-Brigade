@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/FireRescue/Scenes/MainMenu.unity
+    guid: c2d571d6c0d7750479766b6fc35a39eb
+  - enabled: 1
     path: Assets/FireRescue/Scenes/FirstReview1027.unity
     guid: fa628712a6e668a4099f78d8f2e1fad7
   - enabled: 0

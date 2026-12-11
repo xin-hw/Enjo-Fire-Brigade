@@ -501,16 +501,21 @@ namespace FireRescue
             return f.Direction * (f.Reach / f.Lifetime) + Vector3.up * verticalSpeed;
         }
 
-        public ParticleSample GetParticle(int index)
+        public ParticleSample GetParticle(int index) => GetParticle(index, 1f);
+
+        // Sample the already traversed path for presentation. Collision still uses the live flight.
+        internal ParticleSample GetParticle(int index, float visualAgeScale, ElementKind? elementFilter = null)
         {
             if (index < 0 || index >= flightCount) return default;
             Flight f = flights[index];
-            float t = f.Age / f.Lifetime;
+            if (elementFilter.HasValue && f.Element != elementFilter.Value) return default;
+            float age = f.Age * Mathf.Clamp01(visualAgeScale);
             // Show this packet's own recent trajectory, never array neighbors. Variation
             // is fixed at emission: refreshing the view must not make drops jitter in place.
-            float tailAge = Mathf.Max(0, f.Age - f.TrailSeconds);
-            return new ParticleSample(f.Position, VelocityAt(f, f.Age),
-                f.Settings.CollisionRadius, t, f.Element, PositionAt(f, tailAge), PositionAt(f, (tailAge + f.Age) * .5f),f.Seed,f.VisualScale,f.CoreWater,f.Burst,f.Age);
+            float tailAge = Mathf.Max(0f, age - f.TrailSeconds);
+            Vector3 position = age == f.Age ? f.Position : PositionAt(f, age);
+            return new ParticleSample(position, VelocityAt(f, age), f.Settings.CollisionRadius, age / f.Lifetime, f.Element,
+                PositionAt(f, tailAge), PositionAt(f, (tailAge + age) * .5f), f.Seed, f.VisualScale, f.CoreWater, f.Burst, age);
         }
 
         // Read-only span clipping for the continuous water surface. Uses the same owner

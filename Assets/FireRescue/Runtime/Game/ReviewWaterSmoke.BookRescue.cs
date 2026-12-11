@@ -12,8 +12,12 @@ namespace FireRescue
         IEnumerator VerifyBookRescue(Dictionary<string, BreakableDoor> doors)
         {
             var story = bookRescue;
-            bool verifySofaWater = Environment.GetCommandLineArgs().Contains("--verify-sofa-water");
-            bool verifyComputerSpread = Environment.GetCommandLineArgs().Contains("--verify-computer-spread");
+            var arguments = Environment.GetCommandLineArgs();
+            bool verifySofaWater = arguments.Contains("--verify-sofa-water");
+            bool verifySofaPowder = arguments.Contains("--verify-sofa-powder");
+            bool verifyStudyDoor = arguments.Contains("--verify-study-door");
+            bool verifyGasFlowView = arguments.Contains("--verify-gas-flow-view");
+            bool verifyComputerSpread = arguments.Contains("--verify-computer-spread");
             var study = story.ComputerSpread;
             var book = FindObjectsByType<CarryItem>().Single();
             var gasView = FindAnyObjectByType<CarbonDioxideFlowView>();
@@ -148,10 +152,11 @@ namespace FireRescue
             var farArm = new Vector3(sofa.max.x - .20f, sofa.center.y + .16f, sofa.center.z);
             yield return Record("sofa-before-powder");
             yield return HitFire(story.SofaFire, farArm, ElementKind.DryPowder, 360,
-                () => !story.SofaFire.IsBurning, "powder-sofa", captureHud: true);
+                () => !story.SofaFire.IsBurning, "powder-sofa", captureHud: !verifySofaPowder);
             Need(!story.SofaFire.IsBurning && hose.Source && hose.Source.RemainingAmount > 0d,
                 "A sustained click on the far sofa arm puts out the full-strength sofa with powder and supply to spare");
             yield return Record("sofa-powder-out");
+            if (verifySofaPowder) yield break;
             float raisedHand = pose.BookHand.position.y;
             yield return HitFire(story.ManFire, AimAtMan(), ElementKind.DryPowder, 600, () => !story.ManFire.IsBurning, "man-powder");
             Need(!story.ManFire.IsBurning && story.CanUseSoda && story.Soda.isActiveAndEnabled,
@@ -174,14 +179,30 @@ namespace FireRescue
             Need(story.Soda.HasCapacity && story.Soda.RemainingAmount == story.Soda.Capacity && !story.Soda.CanRefill,
                 "The soda starts with a full finite reserve");
             yield return Record("06-soda-and-request");
+            if (verifyGasFlowView)
+            {
+                yield return WalkSafe(new Vector3(2.30f, .1f, -3.92f));
+                yield return Record("gas-flow-before");
+                yield return SprayPath(new Vector3(5.56f, .1f, -4.32f), new Vector3(5.56f, .1f, -3.03f),
+                    126, captureLabel: "gas-flow-sweep");
+                Need(story.Soda.RemainingAmount < story.Soda.Capacity && !spray.IsSpraying && gasView.VisibleLines == 0,
+                    "The open-floor soda sweep uses the real bottle and its wind lines clear after release");
+                yield return Record("gas-flow-clear");
+                yield break;
+            }
             yield return WalkSafe(new Vector3(5.15f,.1f,-3.76f));
             yield return WalkSafe(new Vector3(5.25f,.1f,.24f));
             yield return Axe(doors["door.002"]);
             Need(study.DoorwayBurning && !book.IsSafeToTake, "The open doorway is filled by electrical fire and the book is unavailable");
+            if (verifyStudyDoor) yield return Record("study-case-start");
+            int blockedFrame = 0;
+            if (verifyStudyDoor && captureEvidence) Capture($"study-case-blocked-{blockedFrame++:D3}");
             for (int tick = 0; tick < 54; tick++)
             {
                 Step(Vector2.up, new Vector3(5.25f, .1f, 1.62f));
-                if (tick % 4 == 3) yield return null;
+                if (tick % 4 != 3) continue;
+                yield return null;
+                if (verifyStudyDoor && captureEvidence) Capture($"study-case-blocked-{blockedFrame++:D3}");
             }
             Need(input.transform.position.z < .75f && input.transform.position.z > .51f &&
                 !contact.IsDead && hose.Source == story.Soda, "Actual forward input stops at the blue flames with the axe-broken door open");
@@ -192,13 +213,16 @@ namespace FireRescue
                 var patch = study.Fires[index];
                 if (!patch.IsBurning) continue;
                 var aim = patch.GetComponent<BoxCollider>().bounds.center;
-                yield return HitFire(patch, aim, ElementKind.CarbonDioxide, 225, () => !patch.IsBurning, $"study-co2-{index}");
+                string patchLabel = verifyStudyDoor ? $"study-case-patch-{index}" : $"study-co2-{index}";
+                yield return HitFire(patch, aim, ElementKind.CarbonDioxide, 225, () => !patch.IsBurning, patchLabel);
                 Need(!patch.IsBurning, "Actual CO2 extinguishes a spread patch from outside the study");
             }
             Need(story.ComputerFire.IsBurning && !book.IsSafeToTake, "The computer remains the ignition source after the doorway is clear");
             var cpuAim = story.ComputerFire.transform.position + Vector3.back * .26f + Vector3.up * .18f;
             float air = 0f;
             int lines = 0, gasHits = 0;
+            int computerFrame = 0;
+            if (verifyStudyDoor && captureEvidence) Capture($"study-case-computer-{computerFrame++:D3}");
             spray.ParticleImpacted += GasContact;
             if (tools.SelectedTool != FirefighterTools.Tool.Hose)
             {
@@ -209,7 +233,11 @@ namespace FireRescue
                 Step(aim: cpuAim, pressed: tick == 0, held: true);
                 air = Mathf.Max(air, story.ComputerFire.Airflow.magnitude);
                 lines = Mathf.Max(lines, gasView.VisibleLines);
-                if (tick % 4 == 3) { yield return null; if (captureEvidence) Capture($"07-gas-{tick/4:D3}"); }
+                if (tick % 4 == 3)
+                {
+                    yield return null;
+                    if (captureEvidence) Capture(verifyStudyDoor ? $"study-case-computer-{computerFrame++:D3}" : $"07-gas-{tick / 4:D3}");
+                }
             }
             spray.ParticleImpacted -= GasContact;
             Step(aim: cpuAim);
@@ -220,8 +248,13 @@ namespace FireRescue
             Need(story.Soda.RemainingAmount < story.Soda.Capacity && story.Soda.RefilledAmount == 0d,
                 "Fighting the computer fire reduces the bottle supply");
             yield return Record("08-computer-out");
-            yield return Walk(new Vector3(5.24f, .1f, 1.62f));
+            yield return Walk(new Vector3(5.24f, .1f, 1.62f), captureLabel: verifyStudyDoor ? "study-case-entry" : null);
             Need(input.transform.position.z > 1.5f && !study.IsBurning, "The same doorway can be crossed after the blue fires are extinguished");
+            if (verifyStudyDoor)
+            {
+                yield return Record("study-case-entered");
+                yield break;
+            }
             yield return WalkSafe(new Vector3(3.90f,.1f,3.13f));
             Need(carry.NearbyItem == book, "The wall-side book can be reached with the current deployed hose length");
             Step(interact: true);

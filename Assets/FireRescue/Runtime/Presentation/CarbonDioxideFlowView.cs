@@ -4,11 +4,15 @@ using UnityEngine.Rendering;
 
 namespace FireRescue
 {
-    // Tapered streamlines follow already simulated packets, including after release.
+    // Draw strokes from in-flight gas packets, including after trigger release.
     public sealed class CarbonDioxideFlowView : MonoBehaviour
     {
-        const int Rows = 9;
+        const int Rows = 13;
         const int VerticesPerLine = Rows * 2;
+        const float StrokeTravelRate = .68f;
+        const float CurlWidthScale = .56f;
+        static readonly Color32 Ink = new(53, 88, 106, 238);
+        static readonly Color32 LightInk = new(89, 132, 150, 214);
         [SerializeField] SprayEmitter emitter;
         [SerializeField] Camera view;
         readonly List<Vector3> vertices = new(SprayEmitter.ParticleCapacity * VerticesPerLine);
@@ -37,30 +41,54 @@ namespace FireRescue
         void LateUpdate()
         {
             vertices.Clear(); colours.Clear(); indices.Clear();
-            Vector3 forward = view.transform.forward;
+            Vector3 viewForward = view.transform.forward;
             Matrix4x4 local = transform.worldToLocalMatrix;
             for (int i = 0; i < emitter.ActiveParticleCount; i++)
             {
-                var flight = emitter.GetParticle(i);
+                var flight = emitter.GetParticle(i, StrokeTravelRate, ElementKind.CarbonDioxide);
                 if (flight.Element != ElementKind.CarbonDioxide) continue;
-                Vector3 axis = flight.Position - flight.TrailStart;
-                if (axis.sqrMagnitude < .0025f) continue;
-                Vector3 side = Vector3.Cross(axis, forward).normalized;
-                float style = SprayEmitter.SampleVariation(flight.Seed, 71);
-                float width = Mathf.Lerp(.017f, .034f, style);
-                float bend = Mathf.Min(axis.magnitude * .20f, .20f) * (style < .45f ? -1f : 1f);
-                Vector3 trackCurve = flight.TrailMiddle - (flight.TrailStart + flight.Position) * .5f;
-                float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.62f, 1f, flight.NormalizedAge));
+                float density = Sample(flight, 71);
+                if (density < .38f) continue;
+                Vector3 path = flight.Position - flight.TrailStart;
+                float travel = path.magnitude;
+                if (travel < .065f) continue;
+                Vector3 along = path / travel;
+                Vector3 outward = Vector3.Cross(along, viewForward).normalized * (Sample(flight, 83) < .5f ? -1f : 1f);
+                float style = Sample(flight, 97);
+                float curl = style < .35f ? 0f : SmoothRange(flight.AgeSeconds, .09f, .23f);
+                float turn = curl * Mathf.Lerp(1.70f, 3.35f, Sample(flight, 109));
+                float startAngle = turn * Mathf.Lerp(0f, .18f, Sample(flight, 127));
+                float length = Mathf.Min(travel * .88f, Mathf.Lerp(.26f, .65f, Sample(flight, 139)) * (1f + .22f * curl));
+                float radius = turn > .001f ? length / turn : 0f;
+                float startSin = Mathf.Sin(startAngle);
+                float startCos = Mathf.Cos(startAngle);
+                float peakAngle = Mathf.Min(startAngle + turn, Mathf.PI * .5f);
+                float ahead = radius > 0f ? radius * (Mathf.Sin(peakAngle) - startSin) : length;
+                Vector3 anchor = flight.Position - along * ahead;
+                float spacing = Mathf.Lerp(.004f, .044f, Sample(flight, 151)) * Mathf.Min(1f, travel * 3f) + .028f * curl;
+                Vector3 origin = anchor + outward * spacing;
+                Vector3 curlSide = outward * CurlWidthScale;
+                // Keep the outer arc on its side of furniture and cutaway walls.
+                float widest = spacing + radius * CurlWidthScale * (startCos - Mathf.Cos(Mathf.Min(startAngle + turn, Mathf.PI)));
+                if (widest > .12f && emitter.TryClipWaterSpan(anchor, anchor + outward * widest, .018f, out _)) continue;
+                float width = Mathf.Lerp(.016f, .022f, Sample(flight, 163));
+                float fade = SmoothRange(flight.AgeSeconds, .010f, .040f) *
+                    (1f - SmoothRange(flight.NormalizedAge / StrokeTravelRate, .66f, .98f));
+                Color32 ink = Color32.Lerp(Ink, LightInk, style * .68f);
                 int start = vertices.Count;
                 for (int row = 0; row < Rows; row++)
                 {
                     float t = row / (float)(Rows - 1);
-                    Vector3 center = Curve(t);
-                    Vector3 tangent = Curve(Mathf.Min(1f, t + .03f)) - Curve(Mathf.Max(0f, t - .03f));
-                    float belly = Mathf.Sin(Mathf.PI * t);
-                    Vector3 offset = Vector3.Cross(tangent, forward).normalized * (width * Mathf.Lerp(.12f, 1f, belly));
-                    var tint = Color32.Lerp(new Color32(88,148,168,224), new Color32(179,217,223,194), t);
-                    tint.a = (byte)(tint.a * fade * belly);
+                    float angle = startAngle + turn * t;
+                    float sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
+                    Vector3 center = radius > 0f
+                        ? origin + radius * (along * (sin - startSin) + curlSide * (startCos - cos))
+                        : origin + along * (length * t);
+                    Vector3 tangent = along * cos + curlSide * sin;
+                    float endFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(t, 1f - t) * 7f));
+                    Vector3 offset = Vector3.Cross(tangent, viewForward).normalized * (width * Mathf.Lerp(.5f, 1f, endFade));
+                    Color32 tint = ink;
+                    tint.a = (byte)(ink.a * fade * endFade);
                     vertices.Add(local.MultiplyPoint3x4(center - offset));
                     vertices.Add(local.MultiplyPoint3x4(center + offset));
                     colours.Add(tint); colours.Add(tint);
@@ -69,9 +97,6 @@ namespace FireRescue
                     indices.Add(edge); indices.Add(edge + 1); indices.Add(edge + 2);
                     indices.Add(edge + 1); indices.Add(edge + 3); indices.Add(edge + 2);
                 }
-
-                Vector3 Curve(float t) => flight.TrailStart + axis * t + trackCurve * (4f * t * (1f - t)) +
-                    side * (bend * (Mathf.Sin(t * Mathf.PI) + .42f * Mathf.Sin(t * Mathf.PI * 2f)));
             }
             VisibleLines = vertices.Count / VerticesPerLine;
             meshView.enabled = VisibleLines != 0;
@@ -81,6 +106,11 @@ namespace FireRescue
             mesh.SetColors(colours);
             mesh.SetTriangles(indices, 0);
         }
+
+        static float Sample(SprayEmitter.ParticleSample flight, uint channel) => SprayEmitter.SampleVariation(flight.Seed, channel);
+
+        static float SmoothRange(float value, float start, float end) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, value));
 
         void OnDestroy()
         {
