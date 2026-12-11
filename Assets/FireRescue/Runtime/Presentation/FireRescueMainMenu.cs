@@ -33,12 +33,19 @@ namespace FireRescue
         static readonly Rect[] SettingsPills = { default, new(107, 609, 344, 59), new(107, 703, 344, 67) };
         static readonly Rect[] SkinPills =
         {
-            new(75, 464, 192, 68), new(285, 464, 192, 68),
-            new(75, 550, 192, 68), new(285, 550, 192, 68),
-            new(75, 652, 144, 70), new(238, 652, 239, 70)
+            new(785, 906, 84, 74), new(1051, 906, 84, 74),
+            new(132, 906, 196, 74), new(1485, 906, 327, 74)
         };
-        const int SkinBack = 4;
-        const int SkinPlay = 5;
+        const int SkinPrevious = 0;
+        const int SkinNext = 1;
+        const int SkinBack = 2;
+        const int SkinPlay = 3;
+        static readonly Rect[] SkinCards =
+        {
+            new(130, 231, 398, 617), new(560, 231, 398, 617),
+            new(988, 231, 398, 617), new(1417, 231, 398, 617)
+        };
+        static readonly Color CardAccent = new(.42f, .18f, .085f, .92f);
         static readonly Rect SettingsPanel = new(75, 404, 409, 400);
         static readonly int LensRectsId = Shader.PropertyToID("_LensRect");
         static readonly int LensStylesId = Shader.PropertyToID("_LensStyle");
@@ -64,6 +71,9 @@ namespace FireRescue
         GUIStyle heading;
         GUIStyle detail;
         GUIStyle action;
+        GUIStyle centeredAction;
+        GUIStyle cardCaption;
+        GUIStyle selectionHeading;
         GUIStyle sliderTrack;
         GUIStyle sliderThumb;
         float volume;
@@ -181,6 +191,9 @@ namespace FireRescue
                 hover = { textColor = Ink },
                 active = { textColor = Ink }
             };
+            centeredAction = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 35 };
+            cardCaption = new GUIStyle(centeredAction) { fontSize = 38, normal = { textColor = Ink } };
+            selectionHeading = new GUIStyle(heading) { alignment = TextAnchor.MiddleCenter, fontSize = 57 };
             sliderTrack = new GUIStyle { fixedHeight = 24 };
             sliderThumb = new GUIStyle { fixedWidth = 30, fixedHeight = 30 };
         }
@@ -195,23 +208,36 @@ namespace FireRescue
 
         void DrawSkinSelection()
         {
-            DrawPillText(new Rect(75, 369, 400, 70), "選擇消防員造型", heading);
-            if (Event.current.type == EventType.Repaint && skinPreviews != null &&
-                chosenSkin < skinPreviews.Length && skinPreviews[chosenSkin])
-            {
-                GUI.DrawTexture(new Rect(515, 406, 370, 468), skinPreviews[chosenSkin], ScaleMode.ScaleToFit);
-            }
+            DrawPillText(new Rect(600, 102, 720, 98), "選擇消防員", selectionHeading);
             for (int i = 0; i < FirefighterSkin.Names.Length; i++)
             {
-                Pill(SkinPills[i], FirefighterSkin.Names[i], i);
-                if (Event.current.type == EventType.Repaint && chosenSkin == i)
+                Rect card = SkinCards[i];
+                if (GUI.Button(card, GUIContent.none, GUIStyle.none) && !starting && pendingIndex < 0)
+                    SelectSkin(i);
+                if (Event.current.type != EventType.Repaint)
+                    continue;
+
+                bool selected = chosenSkin == i;
+                if (selected || card.Contains(pointer))
                 {
-                    Rect shape = animatedPills[i];
-                    Fill(new Rect(shape.xMax - 22, shape.center.y - 5, 10, 10), Color.white, 5);
+                    GUI.DrawTexture(card, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
+                        selected ? CardAccent : new Color(1, 1, 1, .83f), selected ? 5 : 3, 4);
                 }
+                if (skinPreviews != null && i < skinPreviews.Length && skinPreviews[i])
+                {
+                    float size = selected ? 480 : 431;
+                    GUI.DrawTexture(new Rect(card.center.x - 180, 733 - size, 360, size),
+                        skinPreviews[i], ScaleMode.ScaleToFit);
+                }
+                if (selected)
+                    Fill(new Rect(card.center.x - 21, 805, 42, 5), CardAccent, 2.5f);
+                GUI.Label(new Rect(card.x + 12, 743, card.width - 24, 59), FirefighterSkin.Names[i], cardCaption);
             }
-            Pill(SkinPills[SkinBack], "返回", SkinBack);
-            Pill(SkinPills[SkinPlay], starting ? "載入中…" : "進入第一關", SkinPlay);
+            Pill(SkinPills[SkinPrevious], "‹", SkinPrevious, centered: true);
+            Pill(SkinPills[SkinNext], "›", SkinNext, centered: true);
+            DrawPillText(new Rect(881, 908, 158, 70), $"{chosenSkin + 1} / {FirefighterSkin.Names.Length}", centeredAction);
+            Pill(SkinPills[SkinBack], "返回", SkinBack, centered: true);
+            Pill(SkinPills[SkinPlay], starting ? "載入中…" : "進入第一關", SkinPlay, centered: true);
         }
 
         void DrawSettings()
@@ -256,9 +282,8 @@ namespace FireRescue
                 var drop = drops[i];
                 drop.Step(rest, light, held, focused, Mathf.Min(.045f, Time.unscaledDeltaTime));
                 Rect shape = animatedPills[i] = drop.Shape(rest);
-                bool marked = choosingSkin && i == chosenSkin;
                 WriteLens(lensCount++, shape, shape.height * .5f, settingsOpen,
-                    Mathf.Clamp01(drop.Expansion + .19f * drop.Focus), marked || keyboardFocus && focused, drop.Light);
+                    Mathf.Clamp01(drop.Expansion + .19f * drop.Focus), keyboardFocus && focused, drop.Light);
             }
 
             if (!composition || (!glassDirty && composition.IsCreated()))
@@ -285,7 +310,7 @@ namespace FireRescue
             lensLights[slot] = lighting;
         }
 
-        void Pill(Rect rest, string title, int index, bool arrow = false)
+        void Pill(Rect rest, string title, int index, bool arrow = false, bool centered = false)
         {
             var input = Event.current;
             if (input.type == EventType.MouseDown && input.button == 0 && rest.Contains(pointer)
@@ -303,7 +328,7 @@ namespace FireRescue
             if (!composition)
                 GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
                     new Color(1, 1, 1, .72f), 1.5f, rect.height * .5f);
-            DrawPillText(rect, title, action);
+            DrawPillText(rect, title, centered ? centeredAction : action);
             if (arrow)
                 DrawPillText(new Rect(rect.xMax - 62, rect.y, 45, rect.height), "→", label);
         }
@@ -387,15 +412,8 @@ namespace FireRescue
             {
                 case KeyCode.LeftArrow when choosingSkin:
                 case KeyCode.RightArrow when choosingSkin:
-                case KeyCode.UpArrow when choosingSkin:
-                case KeyCode.DownArrow when choosingSkin:
-                    int row = selection / 2;
-                    int column = selection % 2;
-                    if (input.keyCode == KeyCode.LeftArrow) column = 0;
-                    else if (input.keyCode == KeyCode.RightArrow) column = 1;
-                    else if (input.keyCode == KeyCode.UpArrow) row = Mathf.Max(0, row - 1);
-                    else row = Mathf.Min(2, row + 1);
-                    selection = row * 2 + column;
+                    StepSkin(input.keyCode == KeyCode.LeftArrow ? -1 : 1);
+                    selection = SkinPlay;
                     keyboardFocus = true;
                     break;
                 case KeyCode.Tab:
@@ -446,8 +464,8 @@ namespace FireRescue
                     starting = true;
                     SceneManager.LoadSceneAsync(FirstLevel);
                 }
-                else
-                    chosenSkin = index;
+                else if (index == SkinPrevious || index == SkinNext)
+                    StepSkin(index == SkinPrevious ? -1 : 1);
                 return;
             }
 
@@ -479,9 +497,21 @@ namespace FireRescue
             choosingSkin = open;
             if (open)
                 chosenSkin = FirefighterSkin.SavedIndex;
-            selection = open ? chosenSkin : 0;
+            selection = open ? SkinPlay : 0;
             pressedIndex = -1;
             glassDirty = true;
+        }
+
+        void SelectSkin(int index)
+        {
+            chosenSkin = index;
+            selection = SkinPlay;
+        }
+
+        void StepSkin(int direction)
+        {
+            int count = FirefighterSkin.Names.Length;
+            SelectSkin((chosenSkin + direction + count) % count);
         }
 
         void ShowSettings(bool open)

@@ -2,6 +2,12 @@
 
 > 後續每次修改請在此檔案新增一筆版本紀錄，不覆蓋舊紀錄。
 
+## 2026-12-12 — 消防車庫選角
+
+- 換成團隊提供的車庫插畫，四欄同時顯示四個消防員。可點角色卡或用左右箭頭循環選擇，選中的角色會放大並顯示外框。
+- Unity Editor 授權仍無法完成正式建置。本機預覽沿用 v0.4.1 的 Windows 玩家版，重新編譯選角程式並載入新圖，實測卡片、箭頭、循環切換與進關造型。[實機畫面](../Builds/SelectionGarage/Selection.jpg)
+- 打包該預覽作為 v0.4.2 GitHub 測試版，沿用內部版本 0.4。[Windows x64 預覽版](https://github.com/xin-hw/Enjo-Fire-Brigade/releases/tag/v0.4.2)
+
 ## 2026-12-12 — v0.4.1 GitHub 測試版
 
 - Windows ZIP 使用已完成眼睛修正與出水回放的玩家版。重新建置時 Unity Editor 授權驗證失敗，執行檔保留內部版本 0.4，GitHub 發佈版本為 v0.4.1。
