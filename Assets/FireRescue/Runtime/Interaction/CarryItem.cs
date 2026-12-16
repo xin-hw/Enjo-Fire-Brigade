@@ -16,7 +16,7 @@ namespace FireRescue
         internal void InitializeCola(FluidSource bottle)
         {
             itemId = "cola";
-            displayName = "可樂";
+            displayName = "汽水";
             Supply = bottle;
             bottle.HandheldOnly = true;
         }

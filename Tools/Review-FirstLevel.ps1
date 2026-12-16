@@ -24,11 +24,11 @@ $profiles = @{
         Check = 'the far sofa arm puts out the full-strength sofa'
     }
     StudyDoor = @{
-        Title = '帶可樂進書房'
+        Title = '帶汽水進書房'
         Flag = '--verify-study-door'
         Phases = [ordered]@{
-            '放下可樂，破門後撿回' = @('06-dropped.png', 'study-case-entry')
-            '用可樂清掉藍火' = @('study-case-patch-*', 'study-case-computer', 'study-case-entered.png')
+            '放下汽水，破門後撿回' = @('06-dropped.png', 'study-case-entry')
+            '用汽水清掉藍火' = @('study-case-patch-*', 'study-case-computer', 'study-case-entered.png')
         }
         Check = 'Entered study with the bottle and cleared all blue flames'
     }
@@ -100,7 +100,7 @@ function Invoke-ReviewCase {
     $caseSpec = $profiles[$Name]
     $result = [ordered]@{ name = $Name; program = 'Failed'; results = "$Folder/results.txt"; video = $null }
     $arguments = @('-force-d3d11', '-popupwindow', '-screen-fullscreen', '0', '-screen-width', '1024',
-        '-screen-height', '576', '--verify-water', '-logFile', (Join-Path $directory 'player.log'))
+        '-screen-height', '576', '-noaudio', '--verify-water', '-logFile', (Join-Path $directory 'player.log'))
     if ($caseSpec.Flag) { $arguments += $caseSpec.Flag }
     if ($Capture) { $arguments += '--capture-evidence' } else { $arguments += '--no-capture' }
     Write-Host "Running $Folder"

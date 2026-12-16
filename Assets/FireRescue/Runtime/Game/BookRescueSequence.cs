@@ -29,9 +29,9 @@ namespace FireRescue
             : "還噴呀？\n這麼愛看人家\n為妳燃燒喔？") : CurrentStage switch
         {
             Stage.StandingUp or Stage.WalkingToFridge when MessageAge < 7.5f => "小姐，妳看起來好 hot\n需要一杯冰汽水嗎？",
-            Stage.Drinking when stageAge < 6.5f => "可樂我拿無糖的，\n有妳就夠甜了",
+            Stage.Drinking when stageAge < 6.5f => "汽水我拿無糖的，\n有妳就夠甜了",
             Stage.Sharing when stageAge < ToastAt => "不是吧小姐，\n你這麼主動喔？\n這麼快就想跟我\n白頭偕老了",
-            Stage.Sharing when stageAge < SharingEnd => "這罐可樂開慢點喔\n剛剛妳靠太近，\n我心跳把它搖過了",
+            Stage.Sharing when stageAge < SharingEnd => "這罐汽水開慢點喔\n剛剛妳靠太近，\n我心跳把它搖過了",
             _ => null
         };
         internal float MessageAge => Replying ? replyAge :
@@ -114,11 +114,11 @@ namespace FireRescue
                 if (hands.NearbyItem == book && CanTakeBook) return "E　拿書";
                 if (hands.HeldSupply)
                 {
-                    if (BookBlocked && soda.RemainingAmount <= 0) return "可樂用完　R 重來";
-                    return "Q　放下可樂";
+                    if (BookBlocked && soda.RemainingAmount <= 0) return "汽水用完　R 重來";
+                    return "Q　放下汽水";
                 }
-                if (HoldingBook) return hands.NearbyItem && hands.NearbyItem.Supply ? "E　換回可樂" : "Q　放下書";
-                if (hands.NearbyItem && hands.NearbyItem.Supply) return "E　拿可樂";
+                if (HoldingBook) return hands.NearbyItem && hands.NearbyItem.Supply ? "E　換回汽水" : "Q　放下書";
+                if (hands.NearbyItem && hands.NearbyItem.Supply) return "E　拿汽水";
                 if (manFire.IsBurning && powder.RemainingAmount <= 0) return "太白粉用完　R 重來";
                 return null;
             }

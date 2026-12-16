@@ -210,7 +210,7 @@ namespace FireRescue
             {
                 // Picking up a safe item also disconnects the hose in the same E press.
                 if (carry.NearbyItem)
-                    return carry.NearbyItem.Supply ? "E　拔管並拿可樂" : "E　拔管並拿書";
+                    return carry.NearbyItem.Supply ? "E　拔管並拿汽水" : "E　拔管並拿書";
                 return "E　拔管";
             }
             return sequence.ActionPrompt ?? (input.NearbySource && !carry.IsCarrying ? "E　接管" : null);
