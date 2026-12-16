@@ -150,6 +150,7 @@ namespace FireRescue
                 var steamObject = new GameObject("Water contact steam");
                 steamObject.transform.SetParent(PresentationRoot, false);
                 steam = steamObject.AddComponent<WaterSteamView>();
+                steam.UseFilmMist();
             }
             else if (!source.HasCapacity) source.SetBudget(StartingWater);
             if (doors != null)
@@ -243,7 +244,7 @@ namespace FireRescue
         {
             if (impact.Element != ElementKind.Water) return;
             if ((fireTrial && fireTrial.IsOilPan(impact.Collider)) ||
-                (impact.Collider && impact.Collider.GetComponentInParent<ObjectFire>() is ObjectFire objectFire &&
+                (impact.Collider && impact.Collider.GetComponentInParent<ObjectFire>() is ObjectFire objectFire && objectFire.isActiveAndEnabled &&
                     (useLevelSurfaces || objectFire == oilPan)))
             {
                 // A discrete fire already received this dose on the object surface.
@@ -311,8 +312,7 @@ namespace FireRescue
         void Vaporized(Vector3 point, double volume, bool boiling)
         {
             Evaporated += volume;
-            // Neighbouring warmth may quietly evaporate a film. Only actual
-            // burning contact pays into the visible white-steam particle budget.
+            // Only vapor from a live flame or its hot edge pays for visible steam.
             if (!boiling) return;
             var contactSteam = steam ? steam : fireTrial ? fireTrial.Steam : null;
             if (contactSteam && contactSteam.isActiveAndEnabled) contactSteam.AddVapor(point, volume);

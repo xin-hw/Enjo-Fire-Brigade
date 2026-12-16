@@ -30,6 +30,11 @@ namespace FireRescue
             if (!field) return;
             if (element == ElementKind.Oil) { field.ApplyOil(point, amount, .8f); return; }
             bool water = element == ElementKind.Water;
+            if (element == ElementKind.CarbonDioxide)
+            {
+                ApplySpray(element,point,direction,amount,hit,.35f,0);
+                return;
+            }
             if (!water && element != ElementKind.DryPowder) return;
 
             // Static solids stop the jet, rather than projecting a floor splash from inside
@@ -110,7 +115,7 @@ namespace FireRescue
                 if(powder&&powderSurfaceSplash)ApplyPowderSplash(point,direction,amount,radius,residueSeconds,effects);
                 return;
             }
-            if (gas) return;
+            if (gas && (!field || Mathf.Abs(point.y-field.Origin.y)>GroundClearance)) return;
 
             bool fixedSolid = hit && hit.gameObject.layer == 8 &&
                 (!hit.attachedRigidbody || hit.attachedRigidbody.isKinematic);
@@ -128,6 +133,8 @@ namespace FireRescue
                 if (water)
                     field.ApplyTimedWater(point, amount, radius, residueSeconds,
                         effects.ExtinguishMultiplier, effects.ResidueMultiplier, waterCanReach);
+                else if (gas)
+                    field.ApplyGas(point,amount*effects.ExtinguishMultiplier,radius,waterCanReach);
                 else if (oil)
                     field.ApplyTimedOil(point, amount * effects.ResidueMultiplier, radius, residueSeconds, waterCanReach);
                 else

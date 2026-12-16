@@ -8,7 +8,8 @@ namespace FireRescue
     public sealed class WaterSteamView : MonoBehaviour
     {
         const int Capacity = 56;
-        const double VolumePerPuff = .014d;
+        double volumePerPuff = .014d;
+        internal void UseFilmMist() => volumePerPuff = .0045d;
         ParticleSystem particles;
         Texture2D texture;
         Material material;
@@ -60,9 +61,9 @@ namespace FireRescue
         {
             if (volume <= 0d) return;
             credit += volume;
-            if (credit < VolumePerPuff) return;
-            int count = (int)(credit / VolumePerPuff);
-            credit -= count * VolumePerPuff;
+            if (credit < volumePerPuff) return;
+            int count = (int)(credit / volumePerPuff);
+            credit -= count * volumePerPuff;
             count = Mathf.Min(count, Capacity - particles.particleCount);
             for (int i = 0; i < count; i++)
             {

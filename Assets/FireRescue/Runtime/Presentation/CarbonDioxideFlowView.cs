@@ -8,16 +8,16 @@ namespace FireRescue
     public sealed class CarbonDioxideFlowView : MonoBehaviour
     {
         const int Rows = 13;
-        const int VerticesPerLine = Rows * 2;
-        const float StrokeTravelRate = .68f;
-        const float CurlWidthScale = .56f;
-        static readonly Color32 Ink = new(53, 88, 106, 238);
-        static readonly Color32 LightInk = new(89, 132, 150, 214);
+        const int VerticesPerLine = Rows * 4;
+        const float StrokeTravelRate = .84f;
+        const float CurlWidthScale = .66f;
+        static readonly Color32 Ink = new(21, 81, 113, 245);
+        static readonly Color32 LightInk = new(40, 118, 151, 231);
         [SerializeField] SprayEmitter emitter;
         [SerializeField] Camera view;
         readonly List<Vector3> vertices = new(SprayEmitter.ParticleCapacity * VerticesPerLine);
         readonly List<Color32> colours = new(SprayEmitter.ParticleCapacity * VerticesPerLine);
-        readonly List<int> indices = new(SprayEmitter.ParticleCapacity * (Rows - 1) * 6);
+        readonly List<int> indices = new(SprayEmitter.ParticleCapacity * (Rows - 1) * 12);
         Mesh mesh;
         Material material;
         MeshRenderer meshView;
@@ -48,7 +48,7 @@ namespace FireRescue
                 var flight = emitter.GetParticle(i, StrokeTravelRate, ElementKind.CarbonDioxide);
                 if (flight.Element != ElementKind.CarbonDioxide) continue;
                 float density = Sample(flight, 71);
-                if (density < .38f) continue;
+                if (density < .30f) continue;
                 Vector3 path = flight.Position - flight.TrailStart;
                 float travel = path.magnitude;
                 if (travel < .065f) continue;
@@ -58,20 +58,20 @@ namespace FireRescue
                 float curl = style < .35f ? 0f : SmoothRange(flight.AgeSeconds, .09f, .23f);
                 float turn = curl * Mathf.Lerp(1.70f, 3.35f, Sample(flight, 109));
                 float startAngle = turn * Mathf.Lerp(0f, .18f, Sample(flight, 127));
-                float length = Mathf.Min(travel * .88f, Mathf.Lerp(.26f, .65f, Sample(flight, 139)) * (1f + .22f * curl));
+                float length = Mathf.Min(travel * .88f, Mathf.Lerp(.33f, .78f, Sample(flight, 139)) * (1f + .22f * curl));
                 float radius = turn > .001f ? length / turn : 0f;
                 float startSin = Mathf.Sin(startAngle);
                 float startCos = Mathf.Cos(startAngle);
                 float peakAngle = Mathf.Min(startAngle + turn, Mathf.PI * .5f);
                 float ahead = radius > 0f ? radius * (Mathf.Sin(peakAngle) - startSin) : length;
                 Vector3 anchor = flight.Position - along * ahead;
-                float spacing = Mathf.Lerp(.004f, .044f, Sample(flight, 151)) * Mathf.Min(1f, travel * 3f) + .028f * curl;
+                float spacing = Mathf.Lerp(.012f, .068f, Sample(flight, 151)) * Mathf.Min(1f, travel * 3f) + .035f * curl;
                 Vector3 origin = anchor + outward * spacing;
                 Vector3 curlSide = outward * CurlWidthScale;
                 // Keep the outer arc on its side of furniture and cutaway walls.
                 float widest = spacing + radius * CurlWidthScale * (startCos - Mathf.Cos(Mathf.Min(startAngle + turn, Mathf.PI)));
                 if (widest > .12f && emitter.TryClipWaterSpan(anchor, anchor + outward * widest, .018f, out _)) continue;
-                float width = Mathf.Lerp(.016f, .022f, Sample(flight, 163));
+                float width = Mathf.Lerp(.032f, .044f, Sample(flight, 163));
                 float fade = SmoothRange(flight.AgeSeconds, .010f, .040f) *
                     (1f - SmoothRange(flight.NormalizedAge / StrokeTravelRate, .66f, .98f));
                 Color32 ink = Color32.Lerp(Ink, LightInk, style * .68f);
@@ -92,10 +92,19 @@ namespace FireRescue
                     vertices.Add(local.MultiplyPoint3x4(center - offset));
                     vertices.Add(local.MultiplyPoint3x4(center + offset));
                     colours.Add(tint); colours.Add(tint);
+                    // Thin ice-white centre inside the darker ribbon stays visible on wood and ash.
+                    offset *= .48f;
+                    vertices.Add(local.MultiplyPoint3x4(center - offset));
+                    vertices.Add(local.MultiplyPoint3x4(center + offset));
+                    Color32 glint = new(226, 252, 255, tint.a);
+                    colours.Add(glint); colours.Add(glint);
                     if (row == Rows - 1) continue;
-                    int edge = start + row * 2;
-                    indices.Add(edge); indices.Add(edge + 1); indices.Add(edge + 2);
-                    indices.Add(edge + 1); indices.Add(edge + 3); indices.Add(edge + 2);
+                    for (int layer = 0; layer < 2; layer++)
+                    {
+                        int edge = start + row * 4 + layer * 2;
+                        indices.Add(edge); indices.Add(edge + 1); indices.Add(edge + 4);
+                        indices.Add(edge + 1); indices.Add(edge + 5); indices.Add(edge + 4);
+                    }
                 }
             }
             VisibleLines = vertices.Count / VerticesPerLine;

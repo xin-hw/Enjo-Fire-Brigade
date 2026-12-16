@@ -123,7 +123,8 @@ namespace FireRescue
         public void Step(float deltaTime)
         {
             if (!field || !float.IsFinite(deltaTime) || deltaTime <= 0f) return;
-            EnsureGrid();
+            if (configuredWidth != field.Width || configuredHeight != field.Height ||
+                heat.Length != configuredWidth * configuredHeight * verticalLayers) ResetSimulation();
             accumulator = Mathf.Min(accumulator + deltaTime, fixedStep * 4f);
             while (accumulator >= fixedStep)
             {

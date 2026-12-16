@@ -46,6 +46,22 @@ namespace FireRescue
             EnsurePresentation();
         }
 
+        void Start()
+        {
+            var field = airflow ? airflow.Field : null;
+            if (!field || !field.UsesTileFire) return;
+            // Register every possible flame before the outline pass collects its renderers.
+            // A room filling up must never evict a visible hazard in a different tile.
+            int count = 0;
+            for (int z = 0; z < field.Height; z++)
+            for (int x = 0; x < field.Width; x++)
+                if (field.GetCell(x,z).Fuel > 0f) count++;
+            int previous = flames.Length;
+            if (count <= previous) return;
+            Array.Resize(ref flames, count);
+            for (int i = previous; i < count; i++) flames[i] = CreateFlame(i);
+        }
+
         void LateUpdate()
         {
             if (automaticTick) TickPresentation(Time.deltaTime);
@@ -70,9 +86,10 @@ namespace FireRescue
                 int x = index % field.Width;
                 int z = index / field.Width;
                 FireCellState state = field.GetCell(x, z);
-                if (state.Intensity <= minimumIntensity) continue;
+                if (field.UsesTileFire ? !state.IsBurning : state.Intensity <= minimumIntensity) continue;
                 float phase = x * 1.618f + z * 2.414f;
-                UpdateFlame(flames[next], field.CellCenter(x, z), state.Intensity, index, phase, screenRight);
+                UpdateFlame(flames[next], field.CellCenter(x, z), state.Intensity, index, phase, screenRight,
+                    field.UsesTileFire ? field.CellSize : 0f);
                 next++;
             }
             ActiveFlameCount = next;
@@ -127,20 +144,29 @@ namespace FireRescue
             return new Flame(root, renderer, mesh, sculptedTongues ? CurvedColumns : 2);
         }
 
-        void UpdateFlame(Flame flame, Vector3 floor, float intensity, int index, float phase, Vector3 screenRight)
+        void UpdateFlame(Flame flame, Vector3 floor, float intensity, int index, float phase, Vector3 screenRight, float tileSize)
         {
             if (!flame.Root.activeSelf) flame.Root.SetActive(true);
             float scale = Mathf.Sqrt(Mathf.Clamp01(intensity));
             float growth = Mathf.SmoothStep(0f, 1f, (intensity - minimumIntensity) / .18f);
             float height = Mathf.Lerp(.32f, 1.12f, scale) * growth;
             float width = Mathf.Lerp(.11f, .28f, scale) * growth;
+            if (tileSize > 0)
+            {
+                float progress = Mathf.InverseLerp(FireField.TileIgnition, 1f, intensity);
+                height = tileSize * Mathf.Lerp(.55f, 1.30f, progress);
+                width = tileSize * Mathf.Lerp(.19f, .425f, progress);
+            }
             Vector3 rootPosition = floor + Vector3.up * .015f;
             Vector3 awayFromCamera = Vector3.Cross(screenRight, Vector3.up);
             if (sculptedTongues)
             {
-                int hash = FireSurface.CellHash(index + 2713);
-                height *= Mathf.Lerp(.83f, 1.18f, (hash & 255) / 255f);
-                width *= Mathf.Lerp(.88f, 1.13f, ((hash >> 8) & 255) / 255f);
+                if (tileSize <= 0)
+                {
+                    int hash = FireSurface.CellHash(index + 2713);
+                    height *= Mathf.Lerp(.83f, 1.18f, (hash & 255) / 255f);
+                    width *= Mathf.Lerp(.88f, 1.13f, ((hash >> 8) & 255) / 255f);
+                }
                 flame.Root.transform.SetPositionAndRotation(rootPosition, Quaternion.LookRotation(awayFromCamera));
             }
             else flame.Root.transform.position = rootPosition;

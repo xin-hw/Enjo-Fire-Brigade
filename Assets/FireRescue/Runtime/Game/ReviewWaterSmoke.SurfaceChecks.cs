@@ -56,6 +56,7 @@ namespace FireRescue
                     "A wall-separated fire cannot consume water or create steam through one coarse fire grid");
 
                 ThresholdResult cold = MeasureThreshold(root.transform, surfaces, shader, -103f, 0f);
+                CheckHotEdge(root.transform, surfaces, shader);
                 ThresholdResult warm = MeasureThreshold(root.transform, surfaces, shader, -105f, .01f);
                 ThresholdResult edge = MeasureThreshold(root.transform, surfaces, shader, -107f, .05f);
                 ThresholdResult burning = MeasureThreshold(root.transform, surfaces, shader, -109f, .051f);
@@ -81,6 +82,54 @@ namespace FireRescue
                 for (int i = 0; i < surfaces.Count; i++) surfaces[i].Dispose();
                 Destroy(root);
             }
+        }
+
+        void CheckHotEdge(Transform parent, List<WaterLabSurface> all, Shader shader)
+        {
+            const float step = .05f;
+            Vector3 origin = new(-118f, .1f, 0);
+            var hot = CreateField(parent, origin, 2, 1, .6f);
+            hot.EnableTileFire(.6f);
+            var dry = hot.CellCenter(0,0);
+            var wet = hot.CellCenter(1,0);
+            var film = CreateSurface(parent, new Bounds(wet - Vector3.up * .05f, new Vector3(.58f,.1f,.58f)),shader,all);
+            var stop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stop.transform.SetParent(parent);
+            stop.layer = 8;
+            stop.transform.position = (wet + dry) * .5f;
+            stop.transform.localScale = new Vector3(.02f,1f,.58f);
+            Physics.SyncTransforms();
+            hot.Ignite(dry);
+            Need(film.Deposit(wet,.004), "Small real film deposited");
+            double boiled = 0;
+            int puffs = 0;
+            void Track(Vector3 point, double amount, bool visible)
+            {
+                boiled += amount;
+                if (visible) puffs++;
+            }
+            film.ReactToFire(hot,step,Track);
+            Need(puffs == 0 && boiled == 0, "Wall shields the next tile from drying");
+            stop.SetActive(false);
+            for(int i = 0; i < 100; i++)
+            {
+                film.ReactToFire(hot,step,Track);
+                hot.Step(step);
+            }
+            Need(boiled > 0 && puffs == 100 && !hot.IsBurningAt(wet) && hot.GetCell(0,0).Intensity == 1f,
+                $"Active edge steadily evaporates film for five seconds, no free cooling ({boiled:F6})");
+            for(int i = 0; i < 500; i++)
+            {
+                film.ReactToFire(hot,step,Track);
+                hot.Step(step);
+            }
+            Need(film.Volume < .000001 && Math.Abs(boiled - .004) < .000001 && hot.IsBurningAt(wet),
+                "Once the protected area dries the neighbouring fire can cross it");
+            hot.ResetSimulation();
+            film.Deposit(wet,.01);
+            int count = puffs;
+            for(int i = 0; i < 100; i++) film.ReactToFire(hot,step,Track);
+            Need(puffs == count && Math.Abs(film.Volume-.01)<.000001, "Removing heat stops steam and preserves cold water");
         }
 
         Shader ExistingWaterShader()

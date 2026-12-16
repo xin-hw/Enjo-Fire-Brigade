@@ -211,7 +211,7 @@ namespace FireRescue
             if (direction.sqrMagnitude < .0001f) return;
             direction.Normalize();
 
-            int count = Physics.SphereCastNonAlloc(origin,axeRadius,direction,axeHits,axeRange,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(origin,axeRadius,direction,axeHits,axeRange * 1.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             float closest = float.MaxValue;
             RaycastHit closestHit = default;
             bool found = false;

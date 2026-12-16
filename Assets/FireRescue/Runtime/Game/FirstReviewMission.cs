@@ -17,10 +17,13 @@ namespace FireRescue
         [SerializeField] BookRescueSequence bookRescue;
         public bool AutomaticTick { get; set; }=true;
         public bool IsPaused { get; internal set; }
+        public bool HasDeadline => !bookRescue;
+        public float Elapsed { get; private set; }
         public float Remaining { get; private set; }=60;
         public Status CurrentStatus { get; private set; }
-        public bool CanDeliver => !IsPaused && CurrentStatus==Status.Active && Remaining>0;
-        public bool AllowsInput => !IsPaused && (CurrentStatus==Status.Active || CurrentStatus==Status.Evacuating);
+        public bool CanDeliver => !IsPaused && CurrentStatus==Status.Active && (!HasDeadline || Remaining>0);
+        public bool AllowsInput => !IsPaused && (!bookRescue || !bookRescue.InIntro) &&
+            (CurrentStatus==Status.Active || CurrentStatus==Status.Evacuating);
         public int CompletionCount { get; private set; }
         public Failure FailureCause {get;private set;}
         public ObjectFire OilFire => oilFire;
@@ -35,12 +38,19 @@ namespace FireRescue
             oilFire = null;
             npc = null;
         }
-        void Awake(){Remaining=Mathf.Max(1,deadlineSeconds);CurrentStatus=Status.Active;}
+        void Awake()
+        {
+            Remaining = Mathf.Max(1, deadlineSeconds);
+            CurrentStatus = Status.Active;
+            if (gameObject.scene.name == FireRescueMainMenu.FirstLevel)
+                gameObject.AddComponent<FirstLevelFurniture>();
+        }
         void Update(){if(AutomaticTick)Tick(Time.deltaTime);}
         public void Tick(float dt)
         {
             if(IsPaused||float.IsNaN(dt)||float.IsInfinity(dt)||dt<=0) return;
-            if(CurrentStatus==Status.Active)
+            if(CurrentStatus==Status.Active) Elapsed += dt;
+            if(HasDeadline && CurrentStatus==Status.Active)
             {
                 Remaining=Mathf.Max(0,Remaining-dt);
                 if(Remaining<=0)Fail(Failure.TimeExpired);
@@ -52,7 +62,7 @@ namespace FireRescue
         public void NotifyDelivered(){if(CanDeliver)CurrentStatus=Status.Evacuating;}
         internal void CompleteBookRescue()
         {
-            if (!bookRescue || !CanDeliver) return;
+            if (!bookRescue || !CanDeliver || !request || !request.IsFulfilled) return;
             CurrentStatus = Status.Won;
             CompletionCount++;
             if (tools) tools.Stow();

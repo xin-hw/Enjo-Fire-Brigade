@@ -28,6 +28,7 @@ namespace FireRescue
         const int AimMask = Physics.DefaultRaycastLayers & ~((1 << 9) | (1 << 11));
         bool inputFocused = true;
         bool applicationPaused;
+        bool colaSpraying;
 
         // Tests can submit commands directly without having Update read a physical keyboard or mouse.
         public bool ReadDevices { get; set; } = true;
@@ -63,6 +64,8 @@ namespace FireRescue
         void Update()
         {
             if (!ReadDevices) return;
+            if (mission && mission.BookRescue && mission.BookRescue.InIntro && Input.GetKeyDown(KeyCode.Space))
+                mission.BookRescue.SkipOpening();
             if (Input.GetKeyDown(KeyCode.R) && TryRestartRound()) return;
             if (mission && !mission.AllowsInput) { StopActions(); return; }
             if (!Application.isFocused)
@@ -72,6 +75,7 @@ namespace FireRescue
                 return;
             }
             inputFocused = true;
+            if (Input.GetKeyDown(KeyCode.Q) && TryDropHeld()) return;
             if(carry)carry.RefreshNearby();
             Vector2 input = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0),
                 (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
@@ -126,6 +130,11 @@ namespace FireRescue
         // The legacy calm argument in command overloads is ignored; no interaction is required for NPC evacuation.
         public void TickCommand(Vector2 movement,Vector3 aimPoint,bool interact,bool calm,bool sprayHeld,float dt)
         {
+            if (carry && carry.HeldSupply)
+            {
+                TickPointerCommand(movement,aimPoint,interact,calm,false,false,sprayHeld,sprayHeld,dt);
+                return;
+            }
             // Preserve the established ResidentialFire test contract: legacy commands remain callable while this
             // adapter is disabled and do not require an application-focus callback.
             if (dt <= 0)
@@ -140,6 +149,11 @@ namespace FireRescue
         // Legacy low-level action command, retained for existing scripted callers and historical tests.
         public void TickCommand(Vector2 movement,Vector3 aimPoint,bool interact,bool calm,bool axeHeld,bool sprayHeld,float dt)
         {
+            if (carry && carry.HeldSupply)
+            {
+                TickPointerCommand(movement,aimPoint,interact,calm,false,false,sprayHeld,sprayHeld,dt);
+                return;
+            }
             if (!isActiveAndEnabled || !inputFocused || applicationPaused || dt <= 0)
             {
                 StopActions();
@@ -169,11 +183,21 @@ namespace FireRescue
                 return;
             }
             if (carry) carry.RefreshNearby();
-            // E is one contextual action, never both a pickup/drop and a hose toggle.
+            // E is one contextual action, never both a swap and a hose toggle.
             if (interact && InteractContext())
             {
+                colaSpraying=false;
                 axePressed=axeHeld=hosePressed=hoseHeld=false;
             }
+            if (carry && carry.HeldSupply)
+            {
+                colaSpraying = hoseHeld && (hosePressed || colaSpraying);
+                RunCommand(movement, ref aimPoint, false, colaSpraying, dt, true, colaSpraying);
+                carry.HeldItem.PoseBottle(colaSpraying);
+                if (emitter) emitter.Tick(aimPoint, colaSpraying, dt, aimAtSurface);
+                return;
+            }
+            colaSpraying = false;
             if(carry && carry.IsCarrying)
             {
                 if(tools)tools.Stow();
@@ -187,6 +211,15 @@ namespace FireRescue
             else if (emitter && emitter.isActiveAndEnabled) emitter.Tick(aimPoint, hoseHeld, dt, aimAtSurface);
         }
 
+        internal bool TryDropHeld()
+        {
+            if (!isActiveAndEnabled || !inputFocused || applicationPaused || !carry || !carry.DropHeld()) return false;
+            colaSpraying = false;
+            if (emitter) emitter.Stop();
+            carry.RefreshNearby();
+            return true;
+        }
+
         bool InteractContext()
         {
             // Holding, delivery and an actually safe pickup have priority. A blocked drop
@@ -194,7 +227,7 @@ namespace FireRescue
             if(carry && (carry.IsCarrying || carry.NearbyItem))
             {
                 bool held=carry.IsCarrying;
-                if(carry.Interact() && !held && carry.IsCarrying && hose)hose.Disconnect();
+                if(carry.Interact() && !held && carry.IsCarrying && hose && hose.IsConnected)hose.Disconnect();
                 // Picking up stows the hose, so the player is not tethered with both hands full.
                 return true;
             }
@@ -266,6 +299,7 @@ namespace FireRescue
 
         void StopActions()
         {
+            colaSpraying = false;
             NearbySource = null;
             if (hose && hose.Physical) hose.Physical.SetInputAvailable(false);
             if (tools) tools.Stop();

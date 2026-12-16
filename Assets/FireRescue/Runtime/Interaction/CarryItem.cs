@@ -12,6 +12,14 @@ namespace FireRescue
         [SerializeField] FireField unsafeFloor;
         [SerializeField] BookRescueSequence bookRescue;
         public string ItemId => itemId;
+        internal FluidSource Supply { get; private set; }
+        internal void InitializeCola(FluidSource bottle)
+        {
+            itemId = "cola";
+            displayName = "可樂";
+            Supply = bottle;
+            bottle.HandheldOnly = true;
+        }
         public string DisplayName => displayName;
         public bool IsHeld { get; private set; }
         public bool IsDelivered { get; private set; }
@@ -38,6 +46,7 @@ namespace FireRescue
         {
             if (!IsHeld || IsDelivered) return;
             IsHeld = false; transform.SetParent(null, true); transform.position = position; SetCollision(true);
+            if (Supply) transform.rotation = Quaternion.identity;
         }
         public bool Deliver(Transform hand)
         {
@@ -49,6 +58,14 @@ namespace FireRescue
             // Imported FBX hand bones can carry a 100x unit conversion. Preserve world
             // size when attaching instead of silently making the delivered cup enormous.
             transform.SetParent(anchor, true); transform.localPosition = Vector3.zero; transform.localRotation = Quaternion.identity;
+            if (Supply) PoseBottle(false);
+        }
+        internal void PoseBottle(bool spraying)
+        {
+            // Rotate around the palm and leave the authored cap as the actual emitter origin.
+            var tilt = Quaternion.Euler(spraying ? 84f : 24f, 0, 0);
+            transform.localRotation = tilt;
+            transform.localPosition = Vector3.back * .035f - tilt * Vector3.up * .095f;
         }
         void SetCollision(bool value)
         { if (itemColliders != null) foreach (var c in itemColliders) if (c) c.enabled = value; }

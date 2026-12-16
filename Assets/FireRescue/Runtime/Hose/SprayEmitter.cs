@@ -92,9 +92,11 @@ namespace FireRescue
         public float TotalEmittedAmount { get; private set; }
         public float DroppedAmount { get; private set; }
         internal bool UseDropletBundle { get; set; }
-        public bool UsesSurfaceAim => UsesBallisticWater || (directionalSpray && hose && hose.Source &&
-            hose.Source.SpraySettings.PhysicalBallistics && (hose.Source.Element == ElementKind.CarbonDioxide ||
-                (UseDropletBundle && hose.Source.Element == ElementKind.DryPowder)));
+        FluidSource Bottle => hose && hose.Hands ? hose.Hands.HeldSupply : null;
+        FluidSource ActiveSource => Bottle ? Bottle : hose ? hose.Source : null;
+        public bool UsesSurfaceAim => UsesBallisticWater || (directionalSpray && ActiveSource is FluidSource active &&
+            active.SpraySettings.PhysicalBallistics && (active.Element == ElementKind.CarbonDioxide ||
+                (UseDropletBundle && active.Element == ElementKind.DryPowder)));
         internal double WaterDiscarded { get; private set; }
         internal double AirborneWaterAmount
         {
@@ -111,7 +113,7 @@ namespace FireRescue
         public bool HasImpact { get; private set; }
         public Vector3 ImpactPoint { get; private set; }
         // Authored on the gameplay root, never on a replaceable mesh or animation bone.
-        public Vector3 NozzlePosition => nozzleAnchor ? nozzleAnchor.position : transform.position + Vector3.up * .9f + transform.forward * .45f;
+        public Vector3 NozzlePosition => Bottle ? Bottle.Port : nozzleAnchor ? nozzleAnchor.position : transform.position + Vector3.up * .9f + transform.forward * .45f;
         public Vector3 HoseInletPosition => hoseInletAnchor ? hoseInletAnchor.position : NozzlePosition;
         public HoseConnection Connection => hose;
         public void Initialize(HoseConnection connection, ElementReaction reaction) { hose = connection; reactions = reaction; }
@@ -189,9 +191,9 @@ namespace FireRescue
 
         void EmitDirectional(Vector3 aimPoint, bool held, float dt, bool aimAtSurface)
         {
-            if (!isActiveAndEnabled || !held || !hose || !hose.isActiveAndEnabled || !hose.Source || !hose.Source.isActiveAndEnabled ||
+            FluidSource source = ActiveSource;
+            if (!isActiveAndEnabled || !held || !hose || !hose.isActiveAndEnabled || !source || !source.isActiveAndEnabled ||
                 !reactions || dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) { Stop(); return; }
-            FluidSource source = hose.Source;
             if (!Finite(source.FlowRate) || source.FlowRate <= 0f) { Stop(); return; }
             SpraySettings settings = source.SpraySettings;
             SprayEffectSettings effects = source.SprayEffects;

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace FireRescue
 {
@@ -47,8 +48,21 @@ namespace FireRescue
         static void Install()
         {
             string path = Environment.GetEnvironmentVariable("FIRERESCUE_WATER_SMOKE");
-            if (!string.IsNullOrEmpty(path) && Environment.GetCommandLineArgs().Contains("--verify-water"))
+            if (string.IsNullOrEmpty(path) || !Environment.GetCommandLineArgs().Contains("--verify-water")) return;
+            if (SceneManager.GetActiveScene().name != FireRescueMainMenu.MenuScene)
+            {
                 StartRun(path);
+                return;
+            }
+            // Current players boot to the menu. Start the probe only after the actual level loads.
+            SceneManager.sceneLoaded += StartLevel;
+            SceneManager.LoadSceneAsync(FireRescueMainMenu.FirstLevel);
+            void StartLevel(Scene scene, LoadSceneMode mode)
+            {
+                if (scene.name != FireRescueMainMenu.FirstLevel) return;
+                SceneManager.sceneLoaded -= StartLevel;
+                StartRun(path);
+            }
         }
 
         public static void StartRun(string path)
@@ -97,8 +111,8 @@ namespace FireRescue
                 Physics.simulationMode=SimulationMode.Script;
             }
             if (nativePlayerLoop) Need(Physics.simulationMode == SimulationMode.FixedUpdate, "PhysX is stepping in the normal player loop");
-            Need(hose.MaximumLength == 10 && mission.Remaining == 120 && !hose.IsConnected &&
-                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null, "Real level loads at spawn with 10m hose and 120s deadline");
+            Need(hose.MaximumLength == 10 && (bookRescue ? !mission.HasDeadline : mission.Remaining == 120) && !hose.IsConnected &&
+                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null, "Real level loads at spawn with 10m hose and correct timing rules");
             string expectedVersion = Environment.GetEnvironmentVariable("FIRERESCUE_EXPECTED_VERSION");
             if (!Application.isEditor && !string.IsNullOrEmpty(expectedVersion))
                 Need(Application.version == expectedVersion, $"Local build version is {expectedVersion}");
@@ -115,6 +129,12 @@ namespace FireRescue
             var arguments = Environment.GetCommandLineArgs();
             bool verifyHose = arguments.Contains("--verify-hose");
             bool verifySupply = arguments.Contains("--verify-supply");
+            if (bookRescue && (verifySupply || verifyHose || arguments.Contains("--verify-hose-corner")))
+            {
+                bookRescue.SkipOpening();
+                bookRescue.Tick(Dt);
+                yield return EnterLivingRoom(doors["door.001"]);
+            }
             if (arguments.Contains("--verify-hose-corner"))
             {
                 yield return VerifyNativeCornerReel(doors["door.003"], doors["door.004"]);
@@ -730,7 +750,7 @@ namespace FireRescue
                     {
                         loggedHoseFault=true;
                         var chain=hose.Physical.Chain;
-                        File.AppendAllText(Path.Combine(output,"results.txt"),$"NATIVE INSTABILITY t={120-mission.Remaining:F2} connected={hose.IsConnected} reel={hose.IsReeling} length={chain.MaterialLength:F3} gap={chain.MaximumJointGap:F3} error={chain.GripError:F3} sourceForce={chain.SourceTension:F1} handForce={chain.GripForce:F1} player={input.transform.position:F3} tip={chain.GetPoint(chain.NodeCount-1):F3} inlet={hose.InletPosition:F3} move={movement:F2}\n");
+                        File.AppendAllText(Path.Combine(output,"results.txt"),$"NATIVE INSTABILITY t={mission.Elapsed:F2} connected={hose.IsConnected} reel={hose.IsReeling} length={chain.MaterialLength:F3} gap={chain.MaximumJointGap:F3} error={chain.GripError:F3} sourceForce={chain.SourceTension:F1} handForce={chain.GripForce:F1} player={input.transform.position:F3} tip={chain.GetPoint(chain.NodeCount-1):F3} inlet={hose.InletPosition:F3} move={movement:F2}\n");
                     }
                     SampleNativeMetrics((System.Diagnostics.Stopwatch.GetTimestamp()-nativeBegan)*1000d/System.Diagnostics.Stopwatch.Frequency);
                     nativePhysicsClock-=Time.fixedDeltaTime;
@@ -785,10 +805,10 @@ namespace FireRescue
             }
             Vector3 error = target - input.transform.position;
             Need(new Vector2(error.x,error.z).magnitude < Mathf.Max(.15f, tolerance) && !contact.IsDead,
-                $"Walk to {target:F2}, reached {input.transform.position:F2}, t={120-mission.Remaining:F1}, fire={field.BurningCount}, hose={hose.UsedLength:F2}, status={mission.CurrentStatus}/{mission.FailureCause}");
+                $"Walk to {target:F2}, reached {input.transform.position:F2}, t={mission.Elapsed:F1}, fire={field.BurningCount}, hose={hose.UsedLength:F2}, status={mission.CurrentStatus}/{mission.FailureCause}");
         }
 
-        IEnumerator WalkSafe(Vector3 target)
+        IEnumerator WalkSafe(Vector3 target, bool expectBlocked = false)
         {
             Need(field.TryGetCell(input.transform.position, out var start) && field.TryGetCell(target, out _), "Route is inside the fire grid");
             field.TryGetCell(target, out var goal);
@@ -812,6 +832,11 @@ namespace FireRescue
                     queue.Enqueue(next);
                 }
             }
+            if (expectBlocked)
+            {
+                Need(!from.ContainsKey(goal), "No safe path to the study from the powder run");
+                yield break;
+            }
             if (!from.ContainsKey(goal))
             {
                 using var map = File.CreateText(Path.Combine(output, "route.txt"));
@@ -828,7 +853,7 @@ namespace FireRescue
                     map.WriteLine();
                 }
             }
-            Need(from.ContainsKey(goal), $"Safe route through active fire to {target:F2} at t={120-mission.Remaining:F1}");
+            Need(from.ContainsKey(goal), $"Safe route through active fire to {target:F2} at t={mission.Elapsed:F1}");
             var path = new System.Collections.Generic.List<Vector2Int>();
             for (var cell = goal; cell != start; cell = from[cell]) path.Add(cell);
             path.Reverse();
@@ -870,14 +895,14 @@ namespace FireRescue
         IEnumerator SprayPath(Vector3 from, Vector3 to, int ticks, Func<bool> until = null, string captureLabel = null,
             bool captureHud = false)
         {
-            if (tools.SelectedTool != FirefighterTools.Tool.Hose)
+            if (!carry.HeldSupply && tools.SelectedTool != FirefighterTools.Tool.Hose)
             {
                 Step(aim:from, pressed:true, held:true);
                 Step(aim:from);
             }
             float emittedBefore = spray.TotalEmittedAmount;
             bool expectsEmission = ticks > 0 && !(until?.Invoke() ?? false);
-            if (expectsEmission) Need(hose.IsConnected, "Requested spray has a connected physical supply");
+            if (expectsEmission) Need(hose.IsConnected || carry.HeldSupply, "Spray has a connected supply or a held bottle");
             int sample = 0;
             if (captureLabel != null) RecordFrame(-1);
             for (int i = 0; i < ticks && !(until?.Invoke() ?? false); i++)
@@ -912,7 +937,7 @@ namespace FireRescue
             }
         }
 
-        void Capture(string name = null)
+        void Capture(string name = null, bool jpeg = false)
         {
             if (!captureTarget)
             {
@@ -924,7 +949,8 @@ namespace FireRescue
             view.Render();
             RenderTexture.active = captureTarget;
             captureImage.ReadPixels(new Rect(0, 0, 1024, 576), 0, 0);
-            File.WriteAllBytes(Path.Combine(output, (name ?? $"frame{frames++:D3}") + ".png"), captureImage.EncodeToPNG());
+            string fileName = (name ?? $"frame{frames++:D3}") + (jpeg ? ".jpg" : ".png");
+            File.WriteAllBytes(Path.Combine(output, fileName), jpeg ? captureImage.EncodeToJPG(96) : captureImage.EncodeToPNG());
             view.targetTexture = null;
             RenderTexture.active = previous;
         }

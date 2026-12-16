@@ -13,6 +13,7 @@ namespace FireRescue
         const float FilmHeight = .006f;
         const double RetainedFilm = .018;
         const double BoilingRatePerSquareMetre = .85;
+        const double EdgeRatePerSquareMetre = .019;
         const int MaxRipples = 8;
         const float RippleLifetime = .72f;
         readonly Collider collider;
@@ -208,17 +209,32 @@ namespace FireRescue
                 point.y = field.Origin.y;
                 if (!field.TryGetCell(point, out var fireCell)) continue;
                 var heat = field.GetCell(fireCell.x, fireCell.y);
-                if (heat.Intensity <= 0f) continue;
-                Vector3 fireCenter = field.CellCenter(fireCell.x, fireCell.y);
-                point.y = fireCenter.y = bounds.max.y + .10f;
-                if (Physics.Linecast(point, fireCenter, obstacles, QueryTriggerInteraction.Ignore)) continue;
-                point.y = field.Origin.y;
-                double vapor = field.ReactToSurfaceWater(point, Math.Min(water[i], limit));
+                double vapor;
+                bool steaming = heat.IsBurning;
+                if (heat.Intensity <= 0f)
+                {
+                    if (!field.UsesTileFire) continue;
+                    float exposure = field.HeatAtEdge(fireCell, point + Vector3.up * .1f, obstacles);
+                    // Neighbouring heat spends film without a second extinguishing hit.
+                    vapor = Math.Min(water[i], EdgeRatePerSquareMetre * stepX * stepZ * dt * exposure);
+                    if (water[i] >= .002 &&
+                        (point - field.CellCenter(fireCell.x,fireCell.y)).sqrMagnitude < CellSize * CellSize * .51f)
+                        field.NoteFloorFilm(fireCell,dt, exposure > 0f, obstacles);
+                    steaming = exposure > 0;
+                }
+                else
+                {
+                    Vector3 fireCenter = field.CellCenter(fireCell.x, fireCell.y);
+                    point.y = fireCenter.y = bounds.max.y + .10f;
+                    if (Physics.Linecast(point, fireCenter, obstacles, QueryTriggerInteraction.Ignore)) continue;
+                    point.y = field.Origin.y;
+                    vapor = field.ReactToSurfaceWater(point, Math.Min(water[i], limit));
+                }
                 if (vapor <= 0d) continue;
                 water[i] -= vapor;
                 Volume = Math.Max(0d, Volume - vapor);
                 dirty = spreading = true;
-                vaporized(point, vapor, heat.IsBurning);
+                vaporized(point, vapor, steaming);
             }
         }
 

@@ -30,9 +30,13 @@ namespace FireRescue
 
         private FireCellState[] cells = Array.Empty<FireCellState>();
         private FireCellState[] nextCells = Array.Empty<FireCellState>();
+        (float seconds, int obstacles)[] hotFilm = Array.Empty<(float, int)>();
         private bool configured;
         Predicate<Vector3> solidFloor;
 
+        internal const float TileIgnition = .20f;
+        internal const float TileGrowthSeconds = 3.2f;
+        internal bool UsesTileFire { get; private set; }
         public bool Simulate { get; set; } = true;
         public float SpreadRate => fireSpreadRate;
         public void SetSpreadBarrier(FireSpreadBarrier barrier) => spreadBarrier=barrier;
@@ -40,6 +44,36 @@ namespace FireRescue
         public void EnablePowderFirebreak(bool enabled)=>powderPreventsReignition=enabled;
         public void SetSpreadRate(float rate)
         { if(IsFinite(rate)&&rate>=0)fireSpreadRate=rate; }
+
+        // Keep the level's original world extent. Each new square samples its centre
+        // against the authored fuel mask, including furniture holes and exterior paths.
+        internal void EnableTileFire(float preferredSize = .625f)
+        {
+            if (UsesTileFire) return;
+            EnsureInitialized();
+            int columns = Mathf.Max(1, Mathf.RoundToInt(Width * CellSize / preferredSize));
+            float size = Width * CellSize / columns;
+            int rows = Mathf.Max(1, Mathf.RoundToInt(Height * CellSize / size));
+            var blocked = new System.Collections.Generic.List<Vector2Int>();
+            for (int z = 0; z < rows; z++)
+            for (int x = 0; x < columns; x++)
+            {
+                var center = Origin + new Vector3(x + .5f, 0, z + .5f) * size;
+                if (!TryGetCell(center, out var source) || cells[Index(source.x,source.y)].Fuel <= 0)
+                    blocked.Add(new Vector2Int(x, z));
+            }
+            for (int i = 0; i < ignitionSeeds.Length; i++)
+            {
+                var seed = ignitionSeeds[i];
+                ignitionSeeds[i] = new Vector2Int(Mathf.FloorToInt((seed.x + .5f) * CellSize / size),
+                    Mathf.FloorToInt((seed.y + .5f) * CellSize / size));
+            }
+            nonFlammableCells = blocked.ToArray();
+            UsesTileFire = true;
+            Configure(Origin, columns, rows, size);
+            if (spreadBarrier) spreadBarrier.Invalidate();
+        }
+
         // Shared, model-independent contact query for actors and carried food.
         public bool IsBurningAt(Vector3 world,float radius=0,Predicate<Vector3> canReach=null)
         {
@@ -120,6 +154,7 @@ namespace FireRescue
             Height = Mathf.Max(1, Height);
             CellSize = Mathf.Max(.1f, CellSize);
             EnsureGrid();
+            if (UsesTileFire) hotFilm = new (float, int)[cells.Length];
 
             for (var i = 0; i < cells.Length; i++)
                 cells[i] = new FireCellState { Fuel = 1f };
@@ -135,7 +170,7 @@ namespace FireRescue
             {
                 var seed = ignitionSeeds[i];
                 if (InBounds(seed.x, seed.y) && cells[Index(seed.x, seed.y)].Fuel > 0f)
-                    cells[Index(seed.x, seed.y)].Intensity = .7f;
+                    cells[Index(seed.x, seed.y)].Intensity = UsesTileFire ? TileIgnition : .7f;
             }
             ExcludeSolidFloor();
         }
@@ -190,12 +225,41 @@ namespace FireRescue
             return TryGetCell(world, out var cell) ? cells[Index(cell.x, cell.y)].Oil : 0f;
         }
 
+        static readonly Vector2Int[] Edges = { Vector2Int.left, Vector2Int.right, Vector2Int.down, Vector2Int.up };
+
+        internal float HeatAtEdge(Vector2Int tile, Vector3 sample, int obstacles)
+        {
+            float heat = 0;
+            foreach (var step in Edges)
+            {
+                var other = tile + step;
+                if (!InBounds(other.x, other.y)) continue;
+                var source = cells[Index(other.x, other.y)];
+                if (!source.IsBurning || source.Intensity <= heat) continue;
+                var from = CellCenter(other.x,other.y);
+                if (!CanTransferHeat(from, CellCenter(tile.x,tile.y))) continue;
+                from.y = sample.y;
+                if (!Physics.Linecast(from, sample, obstacles, QueryTriggerInteraction.Ignore))
+                    heat = source.Intensity;
+            }
+            return heat;
+        }
+
+        internal void NoteFloorFilm(Vector2Int tile, float interval, bool heated, int obstacles)
+        {
+            // A wet floor prevents a new ignition without spending the same water twice.
+            // Refresh only while the water surface still covers the centre of this tile.
+            ref var state = ref cells[Index(tile.x,tile.y)];
+            state.Wetness = 1f;
+            state.WaterRemaining = Mathf.Max(state.WaterRemaining, 2f * interval);
+            hotFilm[Index(tile.x, tile.y)] = (heated ? TileGrowthSeconds : 0f, obstacles);
+        }
+
         public void ApplyWater(Vector3 world, float amount, float radius = .7f)
             => ApplyWater(world, amount, radius, null);
 
         /// <summary>
-        /// The reaction layer may filter reachable cells. The grid itself has no dependency
-        /// on physics or presentation, and direct simulation callers retain the original API.
+        /// The reaction layer may filter reachable cells for a direct water hit.
         /// </summary>
         public void ApplyWater(Vector3 world, float amount, float radius, Predicate<Vector3> canReach)
             => ApplySuppressant(world, amount, radius, canReach, waterExtinguishRate, true);
@@ -247,6 +311,13 @@ namespace FireRescue
             double coolingPerVolume = waterExtinguishRate / (CellSize * CellSize * .32d);
             double vapor = Math.Min(availableVapor, state.Intensity / coolingPerVolume);
             state.Intensity = Mathf.Max(0f, state.Intensity - (float)(vapor * coolingPerVolume));
+            if (UsesTileFire && vapor > 0)
+            {
+                // Keep heat from growing under active cooling. Only the film pays for extinguishing.
+                state.Wetness = 1f;
+                state.WaterRemaining = Mathf.Max(state.WaterRemaining, state.IsBurning ? .15f : 5f);
+                if (!state.IsBurning) state.Intensity = 0f;
+            }
             cells[index] = state;
             return vapor;
         }
@@ -257,6 +328,10 @@ namespace FireRescue
             return ApplyTimedSuppressant(world, amount, radius, canReach, waterExtinguishRate, duration,
                 true, 1f, 1f, out steamPoint);
         }
+
+        // Gas cools on contact without leaving a firebreak. Include the hit tile at its corners.
+        internal void ApplyGas(Vector3 world,float amount,float radius,Predicate<Vector3> canReach)
+            => ApplySuppressant(world,amount,Mathf.Max(radius,CellSize*.708f),canReach,.625f,false);
 
         // Powder suppresses ordinary floor fire without creating water or oil patches.
         public void ApplyDryPowder(Vector3 world, float amount, float radius = .7f, Predicate<Vector3> canReach = null)
@@ -412,6 +487,11 @@ namespace FireRescue
             if ((state.Fuel <= 0f && state.Oil <= 0f) || state.Wetness >= .7f || (powderPreventsReignition&&state.Powder>.08f))
                 return;
 
+            if (UsesTileFire)
+            {
+                if (!state.IsBurning && state.Wetness <= .08f) cells[index].Intensity = TileIgnition;
+                return;
+            }
             state.Intensity = Mathf.Clamp01(Mathf.Max(state.Intensity, intensity * (1f - state.Wetness)));
             cells[index] = state;
         }
@@ -454,6 +534,16 @@ namespace FireRescue
                         updated.Wetness = Mathf.Max(0f, current.Wetness - wetnessDryRate * dt);
                     }
 
+                    // A wet tile that blocked a live fire gets one new heating period
+                    // after it dries. An extinguished neighbour cannot light it later.
+                    if (UsesTileFire && hotFilm[index].seconds > 0 && updated.Wetness <= .08f)
+                    {
+                        if (current.IsBurning || updated.Fuel <= 0f ||
+                            HeatAtEdge(new Vector2Int(x,z), CellCenter(x,z) + Vector3.up * .1f, hotFilm[index].obstacles) < 1f)
+                            hotFilm[index].seconds = 0;
+                        else if ((hotFilm[index].seconds -= dt) <= 0f && updated.Powder <= .08f)
+                            updated.Intensity = TileIgnition;
+                    }
                     bool timedOilExpires = false;
                     if (current.OilRemaining > 0f)
                     {
@@ -477,12 +567,20 @@ namespace FireRescue
                     }
                     if (current.IsBurning)
                     {
-                        var fuelLoss = fuelBurnRate * (1f + current.Oil) * dt;
-                        updated.Fuel = Mathf.Max(0f, current.Fuel - fuelLoss);
                         updated.Oil = Mathf.Max(0f, current.Oil - oilBurnRate * dt);
-                        updated.Intensity = Mathf.Max(0f, current.Intensity - naturalIntensityLoss * dt);
-                        // Optional fuel growth is uniform throughout the round, not an opening flashover.
-                        updated.Intensity += (current.Oil * oilFlameGain + (current.Fuel>0?fuelFlameGain:0)) * dt;
+                        if (UsesTileFire)
+                        {
+                            // In the untimed tutorial, waiting alone must not clear the living room.
+                            if (current.WaterRemaining <= 0 && current.Powder <= .08f)
+                                updated.Intensity = current.Intensity + (1f - TileIgnition) * dt / TileGrowthSeconds;
+                        }
+                        else
+                        {
+                            var fuelLoss = fuelBurnRate * (1f + current.Oil) * dt;
+                            updated.Fuel = Mathf.Max(0f, current.Fuel - fuelLoss);
+                            updated.Intensity = Mathf.Max(0f, current.Intensity - naturalIntensityLoss * dt);
+                            updated.Intensity += (current.Oil * oilFlameGain + (current.Fuel>0?fuelFlameGain:0)) * dt;
+                        }
                         if (updated.Fuel <= 0f && updated.Oil <= 0f)
                             updated.Intensity = 0f;
                         else
@@ -505,9 +603,11 @@ namespace FireRescue
             {
                 for (var x = 0; x < Width; x++)
                 {
-                    var current = cells[Index(x, z)];
-                    if (!current.IsBurning)
-                        continue;
+                    int index = Index(x,z);
+                    var current = cells[index];
+                    if (!current.IsBurning) continue;
+                    // One wave on reaching full size. A child never advances twice in one tick.
+                    if (UsesTileFire && (current.Intensity >= 1f || nextCells[index].Intensity < 1f)) continue;
 
                     var oilFactor = 1f + current.Oil * oilSpreadMultiplier;
                     var source=CellCenter(x,z);
@@ -532,7 +632,13 @@ namespace FireRescue
             var target = cells[index];
             if ((target.Fuel <= 0f && target.Oil <= 0f) || target.Wetness > .08f || (powderPreventsReignition&&target.Powder>.08f))
                 return;
+            if (UsesTileFire && (target.IsBurning || nextCells[index].IsBurning)) return;
             if(!CanTransferHeat(source,CellCenter(x,z)))return;
+            if (UsesTileFire)
+            {
+                nextCells[index].Intensity = TileIgnition;
+                return;
+            }
 
             var targetOilFactor = 1f + target.Oil * oilSpreadMultiplier;
             var spread = fireSpreadRate * sourceIntensity * Mathf.Max(sourceOilFactor, targetOilFactor) * dt;

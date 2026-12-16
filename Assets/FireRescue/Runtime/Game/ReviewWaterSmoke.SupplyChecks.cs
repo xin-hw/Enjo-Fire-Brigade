@@ -13,27 +13,36 @@ namespace FireRescue
             simulateFire = false;
             var toilet = supplies.Single(source => source.Element == ElementKind.Water);
             var powder = supplies.Single(source => source.Element == ElementKind.DryPowder);
+            var tank = toilet.GetComponent<SupplyContents>();
+            var bag = powder.GetComponent<SupplyContents>();
             var hud = FindAnyObjectByType<ReviewMissionHud>();
+            var rose = bookRescue.transform.root.Cast<Transform>().Single(t=>t.name=="Rose");
+            var pot = rose.GetComponent<Renderer>().bounds;
+            Need(pot.min.x>1 && pot.max.x<2.3f && pot.min.z>2 && pot.max.z<3.3f && pot.size.y>1.7f,
+                "One enlarged decorative rose stands in the bedroom");
             Need(toilet.HasCapacity && toilet.CanRefill && toilet.RemainingAmount == toilet.Capacity &&
                 powder.HasCapacity && !powder.CanRefill && powder.RemainingAmount == powder.Capacity,
                 "The toilet and powder start full with distinct refill rules");
-            Need(hud && hud.SupplySlots.SequenceEqual(new[] { toilet, powder, bookRescue.Soda }) && !hud.FocusedSupply,
-                "Water, powder and locked soda are visible at spawn without a connection");
+            Need(tank && bag && bookRescue.Soda.GetComponent<SupplyContents>() && !bookRescue.Soda.gameObject.activeSelf,
+                "Each physical source owns a fill model and cola stays hidden until retrieved");
             yield return SaveScreen("reserve-at-spawn");
 
             yield return WalkFromSpawnToBathroom();
             yield return Axe(bathroom);
             yield return Walk(ToiletApproach);
-            Need(hud.FocusedSupply == toilet, "The meter highlights the nearby toilet before connecting");
+            Need(input.NearbySource == toilet, "Toilet is reachable before connecting");
+            hud.AdvanceHints(1,true,true,true,true,true,true);
             Step(interact: true);
             Need(hose.Source == toilet, "The reserve probe connects the real toilet");
             yield return Walk(new Vector3(.45f,.1f,.18f));
             yield return Walk(new Vector3(.6f,.1f,-1.34f));
+            Need(!input.NearbySource && hud.PromptText(bookRescue)=="E　拔管",
+                "Disconnect prompt remains in the living room away from the source");
             var ground = new Vector3(1.65f,.1f,-1.45f);
             int halfTank = Mathf.CeilToInt((float)toilet.Capacity / (2f * toilet.FlowRate * Dt));
             yield return Hold(halfTank, ground, true);
-            Need(hud.FocusedSupply == toilet && toilet.RemainingFraction > .48f && toilet.RemainingFraction < .52f,
-                "The connected meter reads the real depleted reserve");
+            Need(hose.Source == toilet && toilet.RemainingFraction > .48f && toilet.RemainingFraction < .52f,
+                "The connected tank is half full");
             yield return SaveScreen("water-held");
             yield return Hold(halfTank + 120, ground, false);
             Need(toilet.RemainingAmount == 0d && Math.Abs(toilet.DrawnAmount - toilet.Capacity) < .001d &&
@@ -49,8 +58,9 @@ namespace FireRescue
             Need(spray.IsSpraying && toilet.DrawnAmount > toilet.Capacity, "A new press can spray the refilled water");
             Step(interact: true);
             double afterDetach = toilet.RemainingAmount;
+            Need(hud.PromptText(bookRescue)!="E　拔管","Detaching clears the disconnect prompt");
             for (int i = 0; i < 300; i++) { Step(); if (i % 12 == 11) yield return null; }
-            Need(!hose.IsConnected && !hose.IsReeling && !hud.FocusedSupply && hud.SupplySlots.Contains(toilet) &&
+            Need(!hose.IsConnected && !hose.IsReeling &&
                 toilet.RemainingAmount > afterDetach &&
                 Math.Abs(water.BalanceError) < .002d, "The toilet keeps refilling after the hose detaches");
             yield return SaveScreen("water-refilling-detached");
@@ -62,9 +72,10 @@ namespace FireRescue
             body.enabled = true;
             Physics.SyncTransforms();
             Step();
-            Need(hud.FocusedSupply == powder, "The meter highlights the nearby powder before connecting");
+            Need(input.NearbySource == powder, "Powder is reachable before connecting");
             Step(interact: true);
             Need(hose.Source == powder, "The reserve probe connects the real powder supply");
+            Need(hud.PromptText(bookRescue)=="E　拔管","Powder also shows disconnect");
             var storeExit = new Vector3(-5.37f,.12f,2.9f);
             int halfBag = Mathf.CeilToInt((float)powder.Capacity / (2f * powder.FlowRate * Dt));
             yield return Hold(halfBag, storeExit, true);
@@ -93,6 +104,10 @@ namespace FireRescue
 
             IEnumerator SaveScreen(string name)
             {
+                yield return null;
+                Need(Mathf.Approximately(tank.DisplayedFraction,toilet.RemainingFraction) &&
+                    Mathf.Approximately(bag.DisplayedFraction,powder.RemainingFraction),
+                    $"Model fill {name}: tank={tank.DisplayedFraction:F2}, bag={bag.DisplayedFraction:F2}");
                 if (!captureEvidence) yield break;
                 water.RefreshView();
                 yield return null;

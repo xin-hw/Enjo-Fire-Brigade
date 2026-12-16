@@ -37,6 +37,8 @@ namespace FireRescue
             IsFulfilled = true;
             if (bookRescue)
             {
+                // Keep the cover facing up regardless of the imported wrist's local axes.
+                item.transform.rotation = bookRescue.Man.rotation * Quaternion.Euler(-12,0,0);
                 mission.CompleteBookRescue();
                 return true;
             }

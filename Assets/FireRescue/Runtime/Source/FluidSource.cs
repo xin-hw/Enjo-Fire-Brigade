@@ -16,6 +16,7 @@ namespace FireRescue
         float refillWait;
 
         public ElementKind Element => element;
+        internal bool HandheldOnly { get; set; }
         public float FlowRate => flowRate;
         public SprayProfile Profile => sprayProfile;
         public SpraySettings SpraySettings => sprayProfile ? sprayProfile.Settings : FireRescue.SpraySettings.DefaultFor(element);

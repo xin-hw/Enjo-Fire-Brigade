@@ -24,14 +24,13 @@ $profiles = @{
         Check = 'the far sofa arm puts out the full-strength sofa'
     }
     StudyDoor = @{
-        Title = '書房藍火封門'
+        Title = '帶可樂進書房'
         Flag = '--verify-study-door'
         Phases = [ordered]@{
-            '藍火擋住入口' = @('study-case-start.png', 'study-case-blocked')
-            '用汽水清掉藍火' = @('study-case-patch-*', 'study-case-computer')
-            '走進書房' = @('study-case-entry', 'study-case-entered.png')
+            '放下可樂，破門後撿回' = @('06-dropped.png', 'study-case-entry')
+            '用可樂清掉藍火' = @('study-case-patch-*', 'study-case-computer', 'study-case-entered.png')
         }
-        Check = 'The same doorway can be crossed after the blue fires are extinguished'
+        Check = 'Entered study with the bottle and cleared all blue flames'
     }
     HoseCorner = @{
         Title = '牆角拔管'
@@ -47,13 +46,13 @@ $profiles = @{
         Phases = [ordered]@{
             '開始噴射' = @('gas-flow-before.png', 'gas-flow-sweep', 'gas-flow-clear.png')
         }
-        Check = 'its wind lines clear after release'
+        Check = 'Real gas leaves bottle and clears on release'
     }
     FullLevel = @{
         Title = '完整通關'
         Flag = ''
         Phases = [ordered]@{}
-        Check = 'Handing the book to the seated man immediately completes the level'
+        Check = 'Giving the book to the man completes the level exactly once'
     }
 }
 

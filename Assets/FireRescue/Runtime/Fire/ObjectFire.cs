@@ -24,6 +24,9 @@ namespace FireRescue
         [SerializeField, Min(1f)] private float maximumIntensity = 3f;
         [SerializeField] private bool powderExtinguishesElectrical;
         private float intensity = 1f;
+        float coolingScale = 1f;
+        internal void SetCoolingScale(float value) => coolingScale = Mathf.Max(.01f, value);
+        internal void StartUnlit() => intensity = 0f;
         public float WaterApplied { get; private set; }
         public event Action<float> OilContactedByWater;
         public event Action<float> CooledByWater;
@@ -63,6 +66,8 @@ namespace FireRescue
             intensity = initialIntensity;
             WaterApplied = 0f;
         }
+
+        internal void AllowPowder() => powderExtinguishesElectrical = true;
 
         public void ConfigureWaterEscalation(float growth, float cap)
         { waterGrowth = PositiveFiniteOrZero(growth); maximumIntensity = Mathf.Max(initialIntensity, PositiveFiniteOrZero(cap)); }
@@ -105,7 +110,7 @@ namespace FireRescue
                     Reduce(amount);
                     CooledByWater?.Invoke(amount);
                     break;
-                case ElementKind.CarbonDioxide when kind == FireKind.Electrical:
+                case ElementKind.CarbonDioxide:
                     Reduce(amount * 1.25f);
                     break;
             }
@@ -113,7 +118,7 @@ namespace FireRescue
 
         private void Reduce(float amount)
         {
-            intensity = Mathf.Max(0f, intensity - amount * .5f);
+            intensity = Mathf.Max(0f, intensity - amount * .5f * coolingScale);
         }
 
         private static bool IsPositiveFinite(float value) =>

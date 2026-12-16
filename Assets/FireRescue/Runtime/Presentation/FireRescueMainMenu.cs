@@ -6,7 +6,7 @@ namespace FireRescue
     public sealed class FireRescueMainMenu : MonoBehaviour
     {
         public const string FirstLevel = "FirstReview1027";
-        const string VolumeKey = "FireRescue.MasterVolume";
+        internal const string VolumeKey = "FireRescue.MasterVolume";
         const string FullScreenKey = "FireRescue.FullScreen";
         const float ReleaseLeadTime = .14f;
 
@@ -42,10 +42,30 @@ namespace FireRescue
         const int SkinPlay = 3;
         static readonly Rect[] SkinCards =
         {
-            new(130, 231, 398, 617), new(560, 231, 398, 617),
-            new(988, 231, 398, 617), new(1417, 231, 398, 617)
+            new(119, 231, 398, 617), new(547, 231, 398, 617),
+            new(975, 231, 398, 617), new(1403, 231, 398, 617)
         };
-        static readonly Color CardAccent = new(.42f, .18f, .085f, .92f);
+        // Columns on Crew.png map to the existing model / PlayerPrefs IDs.
+        static readonly int[] SkinOrder = { 1, 0, 3, 2 };
+        const float CardRadius = 62;
+        readonly float[] emphasis = new float[4];
+        readonly Vector4[] cardRects = new Vector4[6];
+        readonly Vector4[] cardStyles = new Vector4[6];
+        readonly Vector4[] cardLights = new Vector4[6];
+        Texture2D garage, crew;
+        RenderTexture cardBackdrop;
+
+        internal static Texture2D LoadArt(string file)
+        {
+            string path = System.IO.Path.Combine(Application.streamingAssetsPath, file);
+            if (!System.IO.File.Exists(path))
+                return null;
+            var art = new Texture2D(2, 2, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            if (art.LoadImage(System.IO.File.ReadAllBytes(path), true))
+                return art;
+            Destroy(art);
+            return null;
+        }
         static readonly Rect SettingsPanel = new(75, 404, 409, 400);
         static readonly int LensRectsId = Shader.PropertyToID("_LensRect");
         static readonly int LensStylesId = Shader.PropertyToID("_LensStyle");
@@ -68,11 +88,13 @@ namespace FireRescue
 
         Font font;
         GUIStyle label;
+        OpeningStory story;
+        TitleArtwork titleMotion;
+        internal Texture AnimatedTitle => titleMotion.Frame(titleArt);
         GUIStyle heading;
         GUIStyle detail;
         GUIStyle action;
         GUIStyle centeredAction;
-        GUIStyle cardCaption;
         GUIStyle selectionHeading;
         GUIStyle sliderTrack;
         GUIStyle sliderThumb;
@@ -89,7 +111,8 @@ namespace FireRescue
         {
             font = Font.CreateDynamicFontFromOSFont("Microsoft JhengHei", 32);
             volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
-            AudioListener.volume = volume;
+            if (!FindAnyObjectByType<AudioListener>()) gameObject.AddComponent<AudioListener>();
+            ThemeMusic.EnsurePlaying();
             fullscreen = PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) != 0;
             if (Screen.fullScreen != fullscreen)
                 Screen.fullScreen = fullscreen;
@@ -100,21 +123,29 @@ namespace FireRescue
                 glass = new Material(lens);
                 composition = new RenderTexture(1600, 900, 0) { name = "Menu glass over title art" };
             }
+            titleMotion = new TitleArtwork();
             if (returnToSelection)
             {
                 returnToSelection = false;
                 ShowSkinSelection(true);
             }
+            else
+                story = OpeningStory.Load(font,gameObject);
         }
 
         void OnDestroy()
         {
+            story?.Release();
+            titleMotion?.Dispose();
             if (font)
                 Destroy(font);
             if (glass)
                 Destroy(glass);
             if (composition)
                 Destroy(composition);
+            Destroy(cardBackdrop);
+            Destroy(garage);
+            Destroy(crew);
         }
 
         void OnApplicationQuit() => PlayerPrefs.Save();
@@ -126,6 +157,16 @@ namespace FireRescue
 
         void Update()
         {
+            if (story != null)
+            {
+                story.UpdateAudio();
+                if (story.Finished)
+                {
+                    story.Release();
+                    story = null;
+                }
+                return;
+            }
             float now = Time.unscaledTime;
             if (keyReleaseTime > 0 && now >= keyReleaseTime)
             {
@@ -153,6 +194,12 @@ namespace FireRescue
             GUI.matrix = Matrix4x4.TRS(offset, Quaternion.identity, new Vector3(scale, scale, 1));
 
             var input = Event.current;
+            if (story != null)
+            {
+                story.Draw(Composition, titleArt, this);
+                GUI.matrix = previous;
+                return;
+            }
             pointer = input.mousePosition;
             if (input.type == EventType.MouseUp && input.button == 0)
                 pressedIndex = -1;
@@ -192,7 +239,6 @@ namespace FireRescue
                 active = { textColor = Ink }
             };
             centeredAction = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 35 };
-            cardCaption = new GUIStyle(centeredAction) { fontSize = 38, normal = { textColor = Ink } };
             selectionHeading = new GUIStyle(heading) { alignment = TextAnchor.MiddleCenter, fontSize = 57 };
             sliderTrack = new GUIStyle { fixedHeight = 24 };
             sliderThumb = new GUIStyle { fixedWidth = 30, fixedHeight = 30 };
@@ -204,12 +250,12 @@ namespace FireRescue
                 Pill(HomePills[index], MenuItems[index], index, arrow: index == 0);
         }
 
-        Texture2D CurrentArtwork => choosingSkin && selectionArt ? selectionArt : titleArt;
+        Texture CurrentArtwork => choosingSkin ? (garage ? garage : selectionArt ? selectionArt : titleArt) : AnimatedTitle;
 
         void DrawSkinSelection()
         {
             DrawPillText(new Rect(600, 102, 720, 98), "選擇消防員", selectionHeading);
-            for (int i = 0; i < FirefighterSkin.Names.Length; i++)
+            for (int i = 0; i < SkinOrder.Length; i++)
             {
                 Rect card = SkinCards[i];
                 if (GUI.Button(card, GUIContent.none, GUIStyle.none) && !starting && pendingIndex < 0)
@@ -218,24 +264,23 @@ namespace FireRescue
                     continue;
 
                 bool selected = chosenSkin == i;
-                if (selected || card.Contains(pointer))
-                {
-                    GUI.DrawTexture(card, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
-                        selected ? CardAccent : new Color(1, 1, 1, .83f), selected ? 5 : 3, 4);
-                }
-                if (skinPreviews != null && i < skinPreviews.Length && skinPreviews[i])
-                {
-                    float size = selected ? 480 : 431;
-                    GUI.DrawTexture(new Rect(card.center.x - 180, 733 - size, 360, size),
-                        skinPreviews[i], ScaleMode.ScaleToFit);
-                }
+                float focus = composition ? emphasis[i] : selected ? 1 : 0;
+                Fill(card,Color.Lerp(new Color(1,1,1,.29f),new Color(1,.83f,.49f,.70f),focus),CardRadius);
+                GUI.DrawTexture(card, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
+                    new Color(1, 1, 1, .34f + .61f * focus), 2 + 5 * focus, CardRadius);
+                float height = 534 + 72 * focus;
+                float width = height * .75f;
+                Rect portrait = new(card.center.x - width / 2, card.center.y - height / 2, width, height);
+                if (crew)
+                    GUI.DrawTextureWithTexCoords(portrait, crew, new Rect(i * .25f, 0, .25f, 1));
+                else if (skinPreviews != null && SkinOrder[i] < skinPreviews.Length && skinPreviews[SkinOrder[i]])
+                    GUI.DrawTexture(portrait, skinPreviews[SkinOrder[i]], ScaleMode.ScaleToFit);
                 if (selected)
-                    Fill(new Rect(card.center.x - 21, 805, 42, 5), CardAccent, 2.5f);
-                GUI.Label(new Rect(card.x + 12, 743, card.width - 24, 59), FirefighterSkin.Names[i], cardCaption);
+                    Fill(new Rect(card.center.x - 34, card.yMax - 37, 68, 9), new Color32(143,69,27,255), 5);
             }
             Pill(SkinPills[SkinPrevious], "‹", SkinPrevious, centered: true);
             Pill(SkinPills[SkinNext], "›", SkinNext, centered: true);
-            DrawPillText(new Rect(881, 908, 158, 70), $"{chosenSkin + 1} / {FirefighterSkin.Names.Length}", centeredAction);
+            DrawPillText(new Rect(881, 908, 158, 70), $"{chosenSkin + 1} / {SkinOrder.Length}", centeredAction);
             Pill(SkinPills[SkinBack], "返回", SkinBack, centered: true);
             Pill(SkinPills[SkinPlay], starting ? "載入中…" : "進入第一關", SkinPlay, centered: true);
         }
@@ -266,6 +311,28 @@ namespace FireRescue
             Pill(SettingsPills[2], "返回", 2);
         }
 
+        internal void PaintStory(Rect screen,Texture frame,Rect crop,Rect caption,float radius)
+        {
+            if (!composition)
+            {
+                GUI.DrawTextureWithTexCoords(screen,frame,crop);
+                return;
+            }
+            var button=OpeningStory.SkipRect;
+            WriteLens(0,button,button.height*.5f,false,0,false,button.center);
+            if (caption.width>0)
+                WriteLens(1,caption,radius,false,0,false,new Vector2(caption.center.x,caption.y));
+            var previous=RenderTexture.active;
+            var background=RenderTexture.GetTemporary(composition.descriptor);
+            Graphics.Blit(frame,background,crop.size,crop.position);
+            SetLenses(caption.width>0 ? 2 : 1);
+            Graphics.Blit(background,composition,glass);
+            RenderTexture.active=previous;
+            RenderTexture.ReleaseTemporary(background);
+            GUI.DrawTexture(screen,composition);
+            glassDirty=true;
+        }
+
         void PaintGlass()
         {
             int lensCount = 0;
@@ -286,17 +353,51 @@ namespace FireRescue
                     Mathf.Clamp01(drop.Expansion + .19f * drop.Focus), keyboardFocus && focused, drop.Light);
             }
 
-            if (!composition || (!glassDirty && composition.IsCreated()))
+            // The shader supports six lenses per pass. Cache the four cards beneath the buttons.
+            if (choosingSkin && composition)
+            {
+                if (!cardBackdrop)
+                    cardBackdrop = new RenderTexture(composition.descriptor);
+                bool changed = !cardBackdrop.IsCreated();
+                for (int i = 0; i < SkinCards.Length; i++)
+                {
+                    Rect card = SkinCards[i];
+                    float target = chosenSkin == i ? 1 : card.Contains(pointer) ? .42f : 0;
+                    float next = Mathf.MoveTowards(emphasis[i], target, 6 * Time.unscaledDeltaTime);
+                    changed |= next != emphasis[i];
+                    emphasis[i] = next;
+                    cardRects[i] = new Vector4(card.center.x, card.center.y, card.width / 2, card.height / 2);
+                    cardStyles[i] = new Vector4(CardRadius, 0, next, next);
+                    cardLights[i] = new Vector4(card.center.x, card.y, 0, 0);
+                }
+                if (changed)
+                {
+                    var active = RenderTexture.active;
+                    glass.SetInt(LensCountId, SkinCards.Length);
+                    glass.SetVectorArray(LensRectsId, cardRects);
+                    glass.SetVectorArray(LensStylesId, cardStyles);
+                    glass.SetVectorArray(LensLightsId, cardLights);
+                    Graphics.Blit(CurrentArtwork, cardBackdrop, glass);
+                    RenderTexture.active = active;
+                    glassDirty = true;
+                }
+            }
+            if (!composition || (choosingSkin && !glassDirty && composition.IsCreated()))
                 return;
 
             glassDirty = false;
+            SetLenses(lensCount);
+            var previous = RenderTexture.active;
+            Graphics.Blit(choosingSkin ? (Texture)cardBackdrop : CurrentArtwork, composition, glass);
+            RenderTexture.active = previous;
+        }
+
+        void SetLenses(int lensCount)
+        {
             glass.SetInt(LensCountId, lensCount);
             glass.SetVectorArray(LensRectsId, lensRects);
             glass.SetVectorArray(LensStylesId, lensStyles);
             glass.SetVectorArray(LensLightsId, lensLights);
-            var previous = RenderTexture.active;
-            Graphics.Blit(CurrentArtwork, composition, glass);
-            RenderTexture.active = previous;
         }
 
         void WriteLens(int slot, Rect shape, float radius, bool overSettings, float energy, bool focused, Vector2 light)
@@ -325,12 +426,14 @@ namespace FireRescue
             if (input.type != EventType.Repaint)
                 return;
             Rect rect = animatedPills[index];
-            if (!composition)
-                GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
-                    new Color(1, 1, 1, .72f), 1.5f, rect.height * .5f);
-            DrawPillText(rect, title, centered ? centeredAction : action);
+            bool exit=!choosingSkin && !settingsOpen && index==2;
+            HudGlass.ButtonFace(rect,rect.height*.5f,drops[index].Focus,drops[index].Expansion,exit);
+            var style=centered ? centeredAction : action;
+            style.normal.textColor=exit ? Color.white : HudGlass.Ink;
+            style.hover.textColor=style.active.textColor=style.normal.textColor;
+            GUI.Label(rect,title,style);
             if (arrow)
-                DrawPillText(new Rect(rect.xMax - 62, rect.y, 45, rect.height), "→", label);
+                GUI.Label(new Rect(rect.xMax - 62, rect.y, 45, rect.height), "→", label);
         }
 
         void DrawPillText(Rect rect, string title, GUIStyle style)
@@ -460,7 +563,7 @@ namespace FireRescue
                     ShowSkinSelection(false);
                 else if (index == SkinPlay)
                 {
-                    FirefighterSkin.Save(chosenSkin);
+                    FirefighterSkin.Save(SkinOrder[chosenSkin]);
                     starting = true;
                     SceneManager.LoadSceneAsync(FirstLevel);
                 }
@@ -496,7 +599,11 @@ namespace FireRescue
         {
             choosingSkin = open;
             if (open)
-                chosenSkin = FirefighterSkin.SavedIndex;
+            {
+                if (!garage) garage = LoadArt("Garage.jpg");
+                if (!crew) crew = LoadArt("Crew.png");
+                chosenSkin = Mathf.Max(0, System.Array.IndexOf(SkinOrder, FirefighterSkin.SavedIndex));
+            }
             selection = open ? SkinPlay : 0;
             pressedIndex = -1;
             glassDirty = true;
@@ -510,7 +617,7 @@ namespace FireRescue
 
         void StepSkin(int direction)
         {
-            int count = FirefighterSkin.Names.Length;
+            int count = SkinOrder.Length;
             SelectSkin((chosenSkin + direction + count) % count);
         }
 

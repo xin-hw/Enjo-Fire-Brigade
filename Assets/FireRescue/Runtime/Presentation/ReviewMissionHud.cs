@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace FireRescue
@@ -11,35 +10,31 @@ namespace FireRescue
         [SerializeField] HoseConnection hose;
         [SerializeField] FluidSource[] supplySlots = System.Array.Empty<FluidSource>();
         Font font;GUIStyle timer,text,hint,result;
-        GUIStyle objectiveStyle, dialogueStyle, bookTaskStyle;
-        Camera dialogueCamera;
-        (Texture2D Silhouette, Texture2D Interior, Vector2 FillRange)[] supplyIcons;
+        GUIStyle datingText, blockText, browser, contact;
+        GUIStyle message, sender, key, action;
+        static readonly string[] Buttons = { "WASD", "左鍵", "右鍵", "E", "Q", "滑鼠側鍵" };
+        static readonly string[] Actions = { "移動", "拿斧／劈門", "噴灑", "拿取／接管", "放下物品", "按住找補給" };
+        readonly float[] pressAge = new float[Buttons.Length];
+        const float Bottom = 692, RightColumn = 1057, RowPitch = 34;
         public const string RestartHint="按 R 即可重來";
         public bool IsRestartHintVisible=>mission&&mission.CurrentStatus==FirstReviewMission.Status.Failed;
-        internal IReadOnlyList<FluidSource> SupplySlots => supplySlots;
-        internal FluidSource FocusedSupply
-        {
-            get
-            {
-                if (!mission || !mission.AllowsInput) return null;
-                FluidSource connected = hose ? hose.Source : null;
-                FluidSource candidate = connected ? connected : input ? input.NearbySource : null;
-                return candidate && candidate.HasCapacity ? candidate : null;
-            }
-        }
 
         public void Initialize(FirstReviewMission state,LocalPlayerInput controls,PlayerCarryInteraction items,HoseConnection connection)
         {mission=state;input=controls;carry=items;hose=connection;}
         void Awake(){font=Font.CreateDynamicFontFromOSFont("Microsoft JhengHei",22);}
+        void Start()
+        {
+            var camera = Camera.main;
+            if (!camera || !mission || !mission.BookRescue) return;
+            ThemeMusic.EnsurePlaying();
+            camera.gameObject.AddComponent<HudGlass>().Bind(this);
+            foreach (var source in supplySlots)
+                if (source) source.gameObject.AddComponent<SupplyContents>();
+            gameObject.AddComponent<BookObjective>().Bind(camera,mission);
+        }
         void OnDestroy()
         {
             if(font)Destroy(font);
-            if (supplyIcons == null) return;
-            foreach (var icon in supplyIcons)
-            {
-                Destroy(icon.Silhouette);
-                Destroy(icon.Interior);
-            }
         }
         void OnGUI()
         {
@@ -50,19 +45,46 @@ namespace FireRescue
                 timer=new GUIStyle(text){fontSize=36,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
                 result=new GUIStyle(timer){fontSize=24};
                 hint=new GUIStyle(timer){fontSize=16,fontStyle=FontStyle.Normal,normal={textColor=new Color(.85f,.88f,.91f)}};
-                objectiveStyle = new GUIStyle(hint) { fontSize = 18 };
-                dialogueStyle = new GUIStyle(objectiveStyle) { wordWrap = true, normal = { textColor = Color.white } };
-                bookTaskStyle = new GUIStyle(dialogueStyle) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
+                key = new GUIStyle(text) { fontSize = 15, fontStyle = FontStyle.Bold,
+                    padding = new RectOffset(), alignment = TextAnchor.MiddleCenter,
+                    normal = { textColor = new Color(.12f,.16f,.2f) } };
+                action = new GUIStyle(key) { fontSize = 17, fontStyle = FontStyle.Bold,
+                    normal = { textColor = HudGlass.Ink } };
+                message = new GUIStyle(text) { fontSize = 18, alignment = TextAnchor.MiddleLeft, wordWrap = true,
+                    padding = new RectOffset(), normal = { textColor = new Color(.08f,.17f,.12f) } };
+                sender = new GUIStyle(text) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft,
+                    normal = { textColor = new Color(.15f,.17f,.13f) } };
+                browser = new GUIStyle(message) { fontSize=15, wordWrap=false, normal={textColor=new Color32(95,94,105,255)} };
+                contact = new GUIStyle(browser) { fontSize=19, fontStyle=FontStyle.Bold, normal={textColor=new Color32(57,46,56,255)} };
+                datingText = new GUIStyle(message) { fontSize = 20, normal = { textColor = new Color(.25f,.14f,.16f) } };
+                blockText = new GUIStyle(datingText) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = new Color(.60f,.12f,.18f) } };
             }
             var old=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(Screen.width/1280f,Screen.height/720f,1));
-            int seconds=Mathf.CeilToInt(mission.Remaining);
-            Box(new Rect(550,12,180,64));GUI.Label(new Rect(550,12,180,60),$"{seconds/60:00}:{seconds%60:00}",timer);
-            DrawSupplies();
-            var sequence = mission.BookRescue;
-            if (sequence && mission.AllowsInput) DrawBookObjective(sequence);
-            if(mission.CurrentStatus==FirstReviewMission.Status.Won)
+            if (mission.HasDeadline)
             {
-                Box(new Rect(360,260,560,100));GUI.Label(new Rect(380,275,520,65),"第一關完成！",timer);
+                int seconds=Mathf.CeilToInt(mission.Remaining);
+                HudGlass.Draw(new Rect(550,12,180,64),28);ShadowLabel(new Rect(550,12,180,60),$"{seconds/60:00}:{seconds%60:00}",timer);
+            }
+            var sequence = mission.BookRescue;
+            if (sequence && sequence.InIntro)
+            {
+                if (!mission.IsPaused)
+                {
+                    if (Event.current.type == EventType.Repaint) DrawOpening(sequence);
+                    if (HudGlass.SkipButton(SkipRect,action)) sequence.SkipOpening();
+                }
+                GUI.matrix=old;
+                return;
+            }
+            if (sequence && mission.AllowsInput && Event.current.type == EventType.Repaint)
+                DrawControls(sequence);
+            if(mission.CurrentStatus==FirstReviewMission.Status.Won && !sequence)
+            {
+                HudGlass.Draw(Completion,36,.57f);
+                var title = timer.normal.textColor;
+                timer.normal.textColor = HudGlass.Ink;
+                GUI.Label(Completion,"第一關完成！",timer);
+                timer.normal.textColor = title;
             }
             else if(IsRestartHintVisible)
             {
@@ -70,213 +92,239 @@ namespace FireRescue
                 ShadowLabel(new Rect(500,305,280,36),"失敗",result);
                 ShadowLabel(new Rect(500,342,280,26),RestartHint,hint);
             }
-            if (sequence) DrawBookDialogue(sequence);
             GUI.matrix=old;
         }
 
-        void DrawBookObjective(BookRescueSequence sequence)
+        void DrawOpening(BookRescueSequence story)
         {
-            string objective = carry && carry.IsCarrying ? "按 E，" + BookRescueSequence.BookRequest : sequence.CurrentObjective;
-            var objectiveBox = new Rect(375,82,530,32);
-            Paint(objectiveBox, new Color(.10f,.13f,.16f,.90f), 6f);
-            GUI.Label(objectiveBox, objective, objectiveStyle);
-        }
-
-        void DrawBookDialogue(BookRescueSequence sequence)
-        {
-            bool fulfilled = mission.Request && mission.Request.IsFulfilled;
-            bool showJoke = !fulfilled && mission.AllowsInput && input && sequence.CanUseSoda &&
-                (input.transform.position - sequence.Man.position).sqrMagnitude <= 9f;
-            if (!dialogueCamera) dialogueCamera = Camera.main;
-            if (!dialogueCamera) return;
-            Vector3 point = dialogueCamera.WorldToViewportPoint(sequence.DialogueAnchor);
-            if (point.z <= 0f || point.x < 0f || point.x > 1f || point.y < 0f || point.y > 1f) return;
-
-            float center = Mathf.Clamp(point.x * 1280f, 99f, 1181f);
-            float bottom = Mathf.Clamp((1f - point.y) * 720f - 31f, 178f, 710f);
-            if (showJoke)
-                DrawDialogueText(new Rect(Mathf.Clamp(center - 226f, 10f, 818f), bottom - 58f, 452f, 30f),
-                    BookRescueSequence.Joke, dialogueStyle);
-            var box = new Rect(center - 84f, bottom - 24f, 16f, 16f);
-            Color mark = fulfilled ? new Color(.10f,.48f,.24f) : new Color(.18f,.20f,.23f);
-            GUI.DrawTexture(new Rect(box.x - 1f, box.y - 1f, box.width + 2f, box.height + 2f),
-                Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, new Color(1f,.98f,.92f), 3f, 4f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, mark, 1.5f, 3f);
-            if (fulfilled)
+            float t = story.IntroAge;
+            float alpha = 1 - Mathf.SmoothStep(0,1,Mathf.InverseLerp(
+                BookRescueSequence.ImpactAt - .85f, BookRescueSequence.ImpactAt - .3f, t));
+            if (alpha > 0)
             {
-                Vector2 joint = new(box.x + 6.5f, box.y + 11.5f);
-                DrawStroke(new Vector2(box.x + 3.5f, box.y + 8f), joint, mark);
-                DrawStroke(joint, new Vector2(box.x + 12.5f, box.y + 4.5f), mark);
+                Color old = GUI.color;
+                GUI.color = new Color(1,1,1,alpha);
+                Color ink = new Color32(63,48,52,255);
+                Color chrome = new Color32(235,233,237,255);
+                Color rose = new Color32(213,53,82,255);
+                Color blush = new Color32(255,233,235,255);
+                Color muted = new Color32(246,245,248,255);
+                bool blocked=t>8.35f;
+                // Browser chrome, tab and address bar.
+                Paint(new Rect(65,90,616,560),new Color(.12f,.06f,.04f,.22f),19);
+                Paint(new Rect(65,81,616,560),ink,19);
+                Paint(new Rect(68,84,610,554),Color.white,16);
+                Paint(new Rect(68,84,610,36),chrome,15);
+                Paint(new Rect(68,102,610,19),chrome,0);
+                Paint(new Rect(80,97,11,11),new Color32(241,94,87,255),6);
+                Paint(new Rect(98,97,11,11),new Color32(249,182,56,255),6);
+                Paint(new Rect(116,97,11,11),new Color32(75,186,117,255),6);
+                Paint(new Rect(143,90,199,36),Color.white,9);
+                GUI.Label(new Rect(155,90,180,30),"心動配對  /  訊息      ×",browser);
+                GUI.Label(new Rect(353,88,90,31),"＋",contact);
+                GUI.Label(new Rect(81,122,95,32),"←   →   ↻",contact);
+                Paint(new Rect(171,125,464,27),muted,14);
+                GUI.Label(new Rect(188,124,438,28),"match.local/messages",browser);
+                GUI.Label(new Rect(646,120,31,32),"•••",browser);
+                Paint(new Rect(68,157,610,2),chrome,0);
+                // Inbox rail and the selected conversation.
+                Paint(new Rect(216,159,2,477),chrome,0);
+                GUI.Label(new Rect(86,169,128,40),"心動配對",blockText);
+                Paint(new Rect(79,224,127,57),blush,12);
+                Avatar(89,234);
+                GUI.Label(new Rect(136,230,66,43),"小芸",contact);
+                GUI.Label(new Rect(240,165,70,48),"小芸",contact);
+                Paint(new Rect(293,185,10,10),blocked ? chrome : new Color32(40,182,120,255),5);
+                GUI.Label(new Rect(311,165,95,48),blocked ? "離線" : "在線上",browser);
+                GUI.Label(new Rect(627,166,38,45),"•••",browser);
+                Paint(new Rect(218,217,460,1),chrome,0);
+                Bubble(387,231,273,67,BookRescueSequence.Joke,true,0);
+                Bubble(236,306,304,44,"好油喔，我宵夜都快吐出來了",false,2.1f);
+                Bubble(236,357,222,44,"倒是有本書很適合你",false,3.55f);
+                Bubble(236,408,236,44,BookRescueSequence.BookTitle,false,4.55f);
+                Bubble(375,460,285,67,"我書櫃有啊，就在電腦旁邊\n但我一個字都讀不下去",true,5.85f);
+                Paint(new Rect(218,567,460,1),chrome,0);
+                Paint(new Rect(235,580,425,44),blocked ? blush : muted,22);
+                if (blocked) GUI.Label(new Rect(235,580,425,44),"對方已封鎖你",blockText);
+                else
+                {
+                    GUI.Label(new Rect(254,580,250,44),"輸入訊息…",browser);
+                    Paint(new Rect(584,585,70,34),rose,17);
+                    GUI.Label(new Rect(584,585,70,34),"送出",hint);
+                }
+                void Avatar(float x,float y)
+                {
+                    Paint(new Rect(x,y,37,37),rose,19);
+                    GUI.Label(new Rect(x,y,37,37),"芸",result);
+                }
+                GUI.color = old;
+                void Bubble(float x,float y,float width,float height,string line,bool sent,float start)
+                {
+                    if (t < start) return;
+                    y += 10 * (1 - Mathf.SmoothStep(0,1,(t-start)*5));
+                    Paint(new Rect(x,y,width,height),sent ? blush : muted,16);
+                    GUI.Label(new Rect(x+16,y,width-32,height),line,datingText);
+                }
             }
-            DrawDialogueText(new Rect(box.xMax + 8f, bottom - 30f, 156f, 29f), BookRescueSequence.BookRequest, bookTaskStyle);
+            if (story.ImpactFlash > 0)
+                Paint(new Rect(0,0,1280,720),new Color(.75f,.94f,1,story.ImpactFlash * .26f),0);
         }
 
-        static void DrawDialogueText(Rect label, string line, GUIStyle style)
+        void LateUpdate()
         {
-            Color previous = GUI.color;
-            GUI.color = new Color(1f,.98f,.93f);
-            GUI.Label(new Rect(label.x - 1f, label.y, label.width, label.height), line, style);
-            GUI.Label(new Rect(label.x + 1f, label.y, label.width, label.height), line, style);
-            GUI.Label(new Rect(label.x, label.y - 1f, label.width, label.height), line, style);
-            GUI.Label(new Rect(label.x, label.y + 1f, label.width, label.height), line, style);
-            GUI.color = new Color(.14f,.17f,.20f);
-            GUI.Label(label, line, style);
-            GUI.color = previous;
+            if (!mission || !mission.BookRescue || !input || !input.ReadDevices ||
+                !input.isActiveAndEnabled || !Application.isFocused) return;
+            bool move = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) ||
+                        Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D);
+            AdvanceHints(Time.unscaledDeltaTime, move, Input.GetMouseButtonDown(0),
+                Input.GetMouseButtonDown(1), Input.GetKeyDown(KeyCode.E),
+                Input.GetKeyDown(KeyCode.Q), input.ResourceFocusHeld);
         }
 
-        static void DrawStroke(Vector2 start, Vector2 end, Color color)
+        internal void AdvanceHints(float dt, bool move, bool axe, bool spray, bool take, bool drop, bool scan)
         {
-            var matrix = GUI.matrix;
-            Vector2 delta = end - start;
-            var rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-            GUI.matrix = matrix * Matrix4x4.TRS(start, rotation, Vector3.one);
-            Paint(new Rect(-.75f, -1f, delta.magnitude + 1.5f, 2f), color, 1f);
-            GUI.matrix = matrix;
-        }
-
-        void DrawSupplies()
-        {
-            if (Event.current.type != EventType.Repaint) return;
-            var focused = FocusedSupply;
-            int count = supplySlots.Length;
-            if (count == 0 && !focused) return;
-            supplyIcons ??= new[] { MakeSupplyIcon(ElementKind.Water), MakeSupplyIcon(ElementKind.DryPowder),
-                MakeSupplyIcon(ElementKind.CarbonDioxide) };
-            const float slotWidth = 60f;
-            float width = Mathf.Max(count, 1) * slotWidth + 12f;
-            var panel = new Rect(1256f - width, 16f, width, 62f);
-            Paint(panel, new Color(.08f,.11f,.15f,.94f), 8f);
-            if (count == 0)
+            if (!mission.AllowsInput) return;
+            for (int i=0;i<pressAge.Length;i++)
             {
-                DrawSupply(focused, true, panel.x + 6f, panel.y);
+                bool pressed = i switch { 0=>move, 1=>axe, 2=>spray, 3=>take, 4=>drop, _=>scan };
+                if (pressAge[i]>0 || pressed) pressAge[i]=Mathf.Min(.85f,pressAge[i]+dt);
+            }
+        }
+
+        float Space(int i) => 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.52f,.85f,pressAge[i]));
+        internal Rect HintPanel(bool prompt)
+        {
+            float height=0;
+            for(int i=0;i<pressAge.Length;i++) height+=RowPitch*Space(i);
+            if (height<=0) return Rect.zero;
+            height+=14*Mathf.Clamp01(height/RowPitch);
+            return new Rect(RightColumn,Bottom-(prompt?50:0)-height,208,height);
+        }
+
+        static readonly Rect Completion = new(456,260,368,100);
+        static readonly Rect SkipRect = new(1080,644,184,52);
+        static readonly Rect Prompt = new(RightColumn,652,208,40);
+        internal string PromptText(BookRescueSequence sequence)
+        {
+            if (hose && hose.IsConnected)
+            {
+                // Picking up a safe item also disconnects the hose in the same E press.
+                if (carry.NearbyItem)
+                    return carry.NearbyItem.Supply ? "E　拔管並拿可樂" : "E　拔管並拿書";
+                return "E　拔管";
+            }
+            return sequence.ActionPrompt ?? (input.NearbySource && !carry.IsCarrying ? "E　接管" : null);
+        }
+        static readonly Rect Warning = new(RightColumn,602,208,40);
+        static readonly Rect ElectricalWarning = new(508,24,264,44);
+        bool HasSupplyWarning(BookRescueSequence sequence) => hose && hose.IsConnected &&
+            !carry.NearbyItem && sequence.ActionPrompt != null;
+
+        internal void CollectGlass(HudGlass glass)
+        {
+            var sequence = mission.BookRescue;
+            if (!sequence) return;
+            if (sequence.InIntro)
+            {
+                if (!mission.IsPaused) glass.Add(SkipRect,SkipRect.height*.5f);
                 return;
             }
-            for (int i = 0; i < count; i++)
+            if (!mission.AllowsInput) return;
+            if (sequence.ShowElectricalWarning) glass.Add(ElectricalWarning,22);
+            bool prompt = PromptText(sequence) != null;
+            var panel = HintPanel(prompt);
+            if (HasSupplyWarning(sequence)) { glass.Add(Warning,20); panel.y-=50; }
+            if (panel.height>0) glass.Add(panel,Mathf.Min(22,panel.height*.5f));
+            if (prompt) glass.Add(Prompt,20);
+        }
+        void DrawControls(BookRescueSequence sequence)
+        {
+            if (sequence.ShowElectricalWarning)
             {
-                var source = supplySlots[i];
-                if (source) DrawSupply(source, source == focused, panel.x + 6f + i * slotWidth, panel.y);
+                HudGlass.Draw(ElectricalWarning,22,.85f);
+                GUI.Label(ElectricalWarning,"電器火災不能用水撲滅",blockText);
+            }
+            if (sequence.Line != null) Chat(Bottom, sequence.Line, sequence.MessageAge);
+            string prompt = PromptText(sequence);
+            if (prompt != null)
+            {
+                HudGlass.Draw(Prompt,20,.56f);
+                GUI.Label(Prompt, prompt, action);
+            }
+            Rect panel=HintPanel(prompt!=null);
+            if (HasSupplyWarning(sequence))
+            {
+                HudGlass.Draw(Warning,20,.56f);
+                GUI.Label(Warning,sequence.ActionPrompt,action);
+                panel.y-=50;
+            }
+            if (panel.height<=0) return;
+            HudGlass.Draw(panel,Mathf.Min(22,panel.height*.5f),.50f);
+            float y=panel.y+11;
+            Color old=GUI.color;
+            for (int i=0;i<pressAge.Length;i++)
+            {
+                float age=pressAge[i];
+                float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.34f,.65f,age));
+                if (alpha>0)
+                {
+                    float push=Mathf.SmoothStep(0,1,age/.085f)
+                        -1.16f*Mathf.SmoothStep(0,1,(age-.11f)/.13f)
+                        +.16f*Mathf.SmoothStep(0,1,(age-.24f)/.09f);
+                    var cap=new Rect(panel.x+11,y,76,26);
+                    Paint(new Rect(cap.x,cap.y+2,76,26),new Color(.15f,.20f,.23f,.22f*alpha),10);
+                    var matrix=GUI.matrix;
+                    GUIUtility.ScaleAroundPivot(new Vector2(1-.09f*push,1-.14f*push),cap.center);
+                    cap.y+=3*push;
+                    float frost=Mathf.Lerp(i==5?.82f:.68f,.30f,push);
+                    Paint(cap,new Color(1,1,1,frost*alpha),10);
+                    GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                        new Color(1,1,1,.56f*alpha),1,10);
+                    GUI.color=old*new Color(1,1,1,alpha);
+                    GUI.Label(cap,Buttons[i],key);
+                    GUI.matrix=matrix;
+                    GUI.Label(new Rect(panel.x+89,y,115,26),Actions[i],action);
+                    GUI.color=old;
+                }
+                y+=RowPitch*Space(i);
             }
         }
 
-        void DrawSupply(FluidSource source, bool focused, float x, float y)
+        void Chat(float bottom, string line, float age)
         {
-            int index = source.Element switch { ElementKind.Water => 0, ElementKind.CarbonDioxide => 2, _ => 1 };
-            Color accent = index switch
+            const float inset = 14;
+            const float width = 196;
+            float h = Mathf.Ceil(message.CalcHeight(new GUIContent(line), width - inset * 2)) + 23;
+            float y = bottom - h;
+            var bubble = new Rect(15, y, width, h);
+            Color fill = new Color(.55f, .93f, .59f);
+            Paint(new Rect(15, y + 4, width, h), new Color(.05f, .14f, .11f, .15f), 20);
+            Paint(bubble, fill, 20);
+            for (int i = 0; i < 10; i++)
+                Paint(new Rect(33 + i * .4f, y - 9 + i, 2 + i * 1.85f, 2), fill, 1);
+            if (age < 1.46f)
+                line = line.Substring(0, Mathf.Min(line.Length, 1 + Mathf.FloorToInt(age * line.Length / 1.46f)));
+            GUI.Label(new Rect(15 + inset, y + 10, width - inset * 2, h - 20), line, message);
+            Paint(new Rect(18, y - 58, 143, 43), new Color(1,1,1,.92f), 22);
+            GUI.Label(new Rect(69, y - 56, 92, 39), "油膩男子", sender);
+            Paint(new Rect(27, y - 38, 34, 16), new Color(.22f,.52f,.29f), 8);
+            for (int i = 0; i < 5; i++)
             {
-                0 => new Color(.35f,.76f,.96f),
-                2 => new Color(.50f,.88f,.73f),
-                _ => new Color(.97f,.81f,.55f)
-            };
-            bool ready = source.isActiveAndEnabled;
-            var icon = supplyIcons[index];
-            var glyph = new Rect(x + 7f, y + 3f, 46f, 51f);
-            if (focused)
-                Paint(new Rect(x + 17f, y + 54f, 26f, 2f), accent, 1f);
-            Color rim = ready ? Color.Lerp(accent, new Color(.78f,.82f,.86f), .43f) : new Color(.43f,.49f,.55f);
-            GUI.DrawTexture(glyph, icon.Silhouette, ScaleMode.StretchToFill, true, 0f, rim, 0f, 0f);
-            GUI.DrawTexture(glyph, icon.Interior, ScaleMode.StretchToFill, true, 0f, new Color(.17f,.21f,.26f), 0f, 0f);
-            if (ready)
-                DrawSupplyFill(glyph, icon.Interior, icon.FillRange, accent, Mathf.Clamp01(source.RemainingFraction));
-            else
-                DrawSupplyLock(x + 39f, y + 37f);
-            if (source.IsRefilling)
-            {
-                var tip = new Vector2(x + 49f, y + 14f);
-                DrawStroke(tip + new Vector2(-4f, 4f), tip, accent);
-                DrawStroke(tip, tip + new Vector2(4f, 4f), accent);
+                float a = i * 1.257f;
+                Paint(new Rect(34 + 7 * Mathf.Cos(a), y - 49 + 7 * Mathf.Sin(a), 19, 19),
+                    Color.Lerp(new Color(.66f,.07f,.13f), new Color(1,.28f,.29f), i * .23f), 10);
             }
-        }
-
-        static void DrawSupplyFill(Rect glyph, Texture2D mask, Vector2 range, Color accent, float fraction)
-        {
-            if (fraction <= 0f) return;
-            float height = Mathf.Max(1f / glyph.height, (range.y - range.x) * fraction);
-            var filled = new Rect(glyph.x, glyph.yMax - glyph.height * (range.x + height), glyph.width, glyph.height * height);
-            Color previous = GUI.color;
-            GUI.color = accent;
-            GUI.DrawTextureWithTexCoords(filled, mask, new Rect(0f, range.x, 1f, height));
-            GUI.color = previous;
-        }
-
-        static void DrawSupplyLock(float x, float y)
-        {
-            var ink = new Color(.81f,.85f,.89f);
-            GUI.DrawTexture(new Rect(x + 2f, y - 5f, 8f, 10f), Texture2D.whiteTexture,
-                ScaleMode.StretchToFill, true, 0f, ink, 1.5f, 4f);
-            Paint(new Rect(x, y, 12f, 9f), ink, 2f);
+            Paint(new Rect(38, y - 45, 12, 12), new Color(.62f,.04f,.10f), 6);
+            Paint(new Rect(41, y - 43, 7, 6), new Color(1,.46f,.43f), 3);
         }
 
         static void Paint(Rect rect, Color colour, float radius) =>
             GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, colour, 0f, radius);
-
-        static (Texture2D Silhouette, Texture2D Interior, Vector2 FillRange) MakeSupplyIcon(ElementKind element)
-        {
-            const int size = 48;
-            var rimPixels = new Color32[size * size];
-            var insidePixels = new Color32[size * size];
-            var fillRange = new Vector2(1f, 0f);
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float u = (x + .5f) / size * 2f - 1f;
-                float v = (y + .5f) / size * 2f - 1f;
-                float distance;
-                if (element == ElementKind.Water)
-                {
-                    float bulb = new Vector2(u, v + .23f).magnitude - .53f;
-                    float taper = Mathf.Max(Mathf.Abs(u) - (.77f - v) * .53f, Mathf.Max(v - .77f, -.27f - v));
-                    distance = Mathf.Min(bulb, taper);
-                }
-                else if (element == ElementKind.CarbonDioxide)
-                {
-                    float body = RoundedIconBox(u, v + .24f, .39f, .51f, .13f);
-                    float shoulders = RoundedIconBox(u, v - .22f, .30f, .24f, .12f);
-                    float neck = RoundedIconBox(u, v - .46f, .18f, .25f, .06f);
-                    float cap = RoundedIconBox(u, v - .65f, .23f, .12f, .05f);
-                    distance = Mathf.Min(Mathf.Min(body, shoulders), Mathf.Min(neck, cap));
-                }
-                else
-                {
-                    float halfWidth = Mathf.Lerp(.55f, .43f, Mathf.InverseLerp(-.73f, .55f, v));
-                    float bag = RoundedIconBox(u, v + .10f, halfWidth, .64f, .10f);
-                    float seal = RoundedIconBox(u, v - .58f, .46f, .15f, .06f);
-                    distance = Mathf.Min(bag, seal);
-                }
-                int pixel = y * size + x;
-                rimPixels[pixel] = Coverage(distance);
-                insidePixels[pixel] = Coverage(distance + .065f);
-                if (insidePixels[pixel].a >= 128)
-                {
-                    fillRange.x = Mathf.Min(fillRange.x, y / (float)size);
-                    fillRange.y = Mathf.Max(fillRange.y, (y + 1f) / size);
-                }
-            }
-
-            return (MakeMask(rimPixels), MakeMask(insidePixels), fillRange);
-
-            static Color32 Coverage(float distance) =>
-                new(255, 255, 255, (byte)Mathf.RoundToInt(255f * Mathf.InverseLerp(.028f, -.028f, distance)));
-
-            static Texture2D MakeMask(Color32[] pixels)
-            {
-                var mask = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-                mask.SetPixels32(pixels);
-                mask.Apply(false, true);
-                return mask;
-            }
-        }
-
-        static float RoundedIconBox(float x, float y, float halfWidth, float halfHeight, float radius)
-        {
-            var edge = new Vector2(Mathf.Abs(x) - halfWidth + radius, Mathf.Abs(y) - halfHeight + radius);
-            return Vector2.Max(edge, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(edge.x, edge.y), 0f) - radius;
-        }
         static void ShadowLabel(Rect rect,string value,GUIStyle style)
         {
             var color=GUI.color;GUI.color=new Color(0,0,0,.85f);
             GUI.Label(new Rect(rect.x+1,rect.y+1,rect.width,rect.height),value,style);
             GUI.color=color;GUI.Label(rect,value,style);
         }
-        static void Box(Rect r){Color old=GUI.color;GUI.color=new Color(.07f,.10f,.14f,.88f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;}
     }
 }

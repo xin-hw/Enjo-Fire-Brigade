@@ -11,7 +11,7 @@ namespace FireRescue
         const int ContactCapacity = 18;
         const int LobesPerContact = 3;
         const int QuadCapacity = SprayEmitter.ParticleCapacity + ContactCapacity * LobesPerContact;
-        const float ContactLifetime = .46f;
+        const float ContactLifetime = .55f;
         static readonly System.Comparison<Puff> BackToFront = (a, b) => b.Depth.CompareTo(a.Depth);
 
         [SerializeField] SprayEmitter emitter;
@@ -114,12 +114,12 @@ namespace FireRescue
                 Vector3 longAxis = flight.sqrMagnitude > .001f ? flight.normalized : cameraRight;
                 Vector3 side = Vector3.Cross(cameraForward, longAxis);
                 float expansion = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.015f, .38f, grain.AgeSeconds));
-                float radius = Mathf.Lerp(.081f, .25f, expansion) * Mathf.Lerp(.82f, 1.16f, variation);
+                float radius = Mathf.Lerp(.104f, .32f, expansion) * Mathf.Lerp(.82f, 1.16f, variation);
                 Vector3 trail = grain.Position - grain.TrailStart;
                 float length = Mathf.Clamp(radius * .80f + Vector3.ProjectOnPlane(trail, cameraForward).magnitude * .55f, .09f, .39f);
                 Vector3 center = grain.Position - trail * .36f;
                 float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.64f, 1f, grain.NormalizedAge));
-                float opacity = Mathf.Lerp(.68f, .46f, expansion) * fade;
+                float opacity = Mathf.Lerp(.87f, .64f, expansion) * fade;
                 AddPuff(center, longAxis * length, side * radius, cameraForward, variation, opacity);
             }
             for (int slot = 0; slot < contacts.Length; slot++)
@@ -129,7 +129,7 @@ namespace FireRescue
                 contact.Remaining = Mathf.Max(0f, contact.Remaining - Time.deltaTime);
                 float age = 1f - contact.Remaining / ContactLifetime;
                 float fade = (1f - age) * Mathf.SmoothStep(.4f, 1f, age * 6f);
-                float size = Mathf.SmoothStep(.087f, .22f, age);
+                float size = Mathf.SmoothStep(.108f, .30f, age);
                 Vector3 tangent = Vector3.Cross(contact.Normal,
                     Mathf.Abs(contact.Normal.y) > .75f ? Vector3.forward : Vector3.up).normalized;
                 Vector3 rise = contact.Normal * (.045f + age * .13f) + Vector3.up * (.025f + age * .13f) + contact.Drift * age;
@@ -138,7 +138,7 @@ namespace FireRescue
                     float seed = SprayEmitter.SampleVariation(contact.Seed, (uint)(61 + i));
                     Vector3 puff = contact.Position + rise + tangent * ((i - 1) * (.025f + .14f * age));
                     float radius = size * Mathf.Lerp(.76f, 1.18f, seed);
-                    AddPuff(puff, cameraRight * radius, cameraUp * radius * .88f, cameraForward, seed, .48f * fade);
+                    AddPuff(puff, cameraRight * radius, cameraUp * radius * .88f, cameraForward, seed, .62f * fade);
                 }
             }
             meshView.enabled = puffs.Count != 0;

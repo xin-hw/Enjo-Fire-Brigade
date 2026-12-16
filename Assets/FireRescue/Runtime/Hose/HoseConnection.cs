@@ -55,6 +55,7 @@ namespace FireRescue
             private set => source = value;
         }
         public bool IsConnected => Source;
+        internal PlayerCarryInteraction Hands { get; set; }
         public bool IsReeling => Physical && Physical.IsReeling;
         public bool IsAtLengthLimit => IsConnected && (Physical ? Physical.IsTaut : UsedLength>=maximumLength-(FullRouteLength ? .015f : .06f));
         public bool IsBlocked { get; private set; }
@@ -159,6 +160,7 @@ namespace FireRescue
 
         public bool CanConnect(FluidSource source)
         {
+            if ((source && source.HandheldOnly) || (Hands && Hands.HeldSupply)) return false;
             if (Physical && Physical.IsReeling) return false;
             if (!source || !source.isActiveAndEnabled ||
                 Vector3.Distance(transform.position,source.transform.position) > connectDistance) return false;
