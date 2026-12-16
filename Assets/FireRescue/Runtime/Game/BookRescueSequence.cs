@@ -13,6 +13,8 @@ namespace FireRescue
         ComputerImpact impact;
         bool sparked;
         const float OfferDuration = .45f;
+        const float HintAt = 6.5f;
+        float fridgeMessageAge;
         const float ToastAt = 7.5f;
         const float SharingEnd = ToastAt + 6.5f;
         const float StandDuration = .55f;
@@ -29,12 +31,14 @@ namespace FireRescue
             : "還噴呀？\n這麼愛看人家\n為妳燃燒喔？") : CurrentStage switch
         {
             Stage.StandingUp or Stage.WalkingToFridge when MessageAge < 7.5f => "小姐，妳看起來好 hot\n需要一杯冰汽水嗎？",
-            Stage.Drinking when stageAge < 6.5f => "汽水我拿無糖的，\n有妳就夠甜了",
+            Stage.Drinking when fridgeMessageAge < HintAt => "汽水我拿無糖的，\n有妳就夠甜了",
+            Stage.Drinking when fridgeMessageAge < HintAt + 10f => "想喝嗎？\n先幫人家\n把身上的火滅了\n汽水就給妳\n至於心裡那把火……\n妳就別管了♡",
             Stage.Sharing when stageAge < ToastAt => "不是吧小姐，\n你這麼主動喔？\n這麼快就想跟我\n白頭偕老了",
-            Stage.Sharing when stageAge < SharingEnd => "這罐汽水開慢點喔\n剛剛妳靠太近，\n我心跳把它搖過了",
+            Stage.Sharing when stageAge < SharingEnd => "汽水給妳，\n拉環留給我。\n等一下求婚要用。",
             _ => null
         };
         internal float MessageAge => Replying ? replyAge :
+            CurrentStage == Stage.Drinking ? (fridgeMessageAge < HintAt ? fridgeMessageAge : fridgeMessageAge - HintAt) :
             CurrentStage == Stage.Sharing && stageAge >= ToastAt ? stageAge - ToastAt :
             CurrentStage == Stage.WalkingToFridge ? stageAge + greetingAge : stageAge;
         internal FireField Floor => field;
@@ -360,6 +364,7 @@ namespace FireRescue
                     if (stageAge >= 1.35f) Enter(Stage.Drinking);
                     break;
                 case Stage.Drinking:
+                    if (!Replying) fridgeMessageAge += dt;
                     Man.rotation = Quaternion.RotateTowards(Man.rotation,Quaternion.LookRotation(new Vector3(.7f,0,-1)),dt*340f);
                     if (!manFire.IsBurning) Enter(Stage.Sharing);
                     break;

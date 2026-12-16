@@ -110,6 +110,7 @@ namespace FireRescue
         }
         public int TotalImpacts { get; private set; }
         public bool IsSpraying { get; private set; }
+        internal ElementKind? SprayingElement => IsSpraying && emissionSource ? emissionSource.Element : null;
         public bool HasImpact { get; private set; }
         public Vector3 ImpactPoint { get; private set; }
         // Authored on the gameplay root, never on a replaceable mesh or animation bone.

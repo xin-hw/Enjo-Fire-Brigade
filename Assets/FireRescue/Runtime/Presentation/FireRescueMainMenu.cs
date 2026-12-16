@@ -112,7 +112,7 @@ namespace FireRescue
             font = Font.CreateDynamicFontFromOSFont("Microsoft JhengHei", 32);
             volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
             if (!FindAnyObjectByType<AudioListener>()) gameObject.AddComponent<AudioListener>();
-            ThemeMusic.EnsurePlaying();
+            ThemeMusic.ApplyVolume(volume);
             fullscreen = PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) != 0;
             if (Screen.fullScreen != fullscreen)
                 Screen.fullScreen = fullscreen;
@@ -131,6 +131,8 @@ namespace FireRescue
             }
             else
                 story = OpeningStory.Load(font,gameObject);
+            if (story == null) ThemeMusic.EnsurePlaying();
+            else ThemeMusic.PauseForOpening();
         }
 
         void OnDestroy()
@@ -164,6 +166,7 @@ namespace FireRescue
                 {
                     story.Release();
                     story = null;
+                    ThemeMusic.EnsurePlaying();
                 }
                 return;
             }
@@ -634,7 +637,7 @@ namespace FireRescue
         void SetVolume(float value)
         {
             volume = Mathf.Clamp01(value);
-            AudioListener.volume = volume;
+            ThemeMusic.ApplyVolume(volume);
             PlayerPrefs.SetFloat(VolumeKey, volume);
         }
 

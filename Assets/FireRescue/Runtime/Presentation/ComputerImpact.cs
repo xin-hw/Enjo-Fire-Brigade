@@ -111,7 +111,8 @@ namespace FireRescue
                 crack=OpeningStory.CreateHit(true);
                 var sound=gameObject.AddComponent<AudioSource>();
                 sound.playOnAwake=false;
-                sound.PlayOneShot(crack,.8f);
+                sound.PlayOneShot(crack,.38f);
+                GameplayAudio.ComputerBurst();
                 flash=new GameObject("Monitor short circuit");
                 flash.transform.position=Contact;
                 sparks=new Mesh {name="Electrical burst"};

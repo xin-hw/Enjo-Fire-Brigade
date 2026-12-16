@@ -28,12 +28,38 @@ namespace FireRescue
         readonly Font font;
         GUIStyle subtitle, skip, yell;
         Texture2D streak;
-        AudioSource voice;
-        AudioClip thump;
-        int played;
-        static readonly float[] Accents = {3f,27f,27.32f,27.68f};
+        AudioSource dialogue;
+        // Sorted by playback time. Start the fly-by early so its peak lands on the cut.
+        static readonly (int beat, float delay, string clip, float gain)[] Cues =
+        {
+            (0, 0f, "MorningBirds", 1f),
+            (1, 0f, "PassingSiren", 1f),
+            (1, .46f, "Engine", .27f),
+            (2, .12f, "SnowAlarm", .52f),
+            (3, .06f, "Cat", 1f),
+            (3, 2.24f, "Tires", .47f),
+            (4, -.76f, "FlyBy", .41f),
+            (4, .05f, "SnowWorry", .72f),
+            (5, .05f, "Captain", .94f),
+            (6, .05f, "Citizen", .86f),
+            (7, -.78f, "Tires", .6f),
+            (7, 0f, "Collision", .49f),
+            (7, .37f, "PipeSnap", .12f),
+            (8, 0f, "Burst", .32f),
+            (9, 0f, "WaterFlow", .44f),
+            (10, .12f, "Cat", 1f),
+            (11, .08f, "SnowQuestion", 1f),
+            (12, .04f, "Crickets", .54f),
+            (13, 0f, "YellImpact", .31f),
+            (13, .02f, "Captain", 1f),
+            (13, .32f, "YellImpact", .43f),
+            (13, .68f, "YellImpact", .74f)
+        };
+        readonly System.Collections.Generic.Dictionary<string, AudioClip> clips = new();
+        int nextCue;
         static readonly string[] Words = {"白","白、小","白、小、咪!!!"};
         float startTime;
+        bool started;
         bool skipped;
         public bool Finished => skipped || Time.unscaledTime - startTime >= 29.4f;
 
@@ -60,9 +86,29 @@ namespace FireRescue
                 return null;
             }
             if (!Object.FindAnyObjectByType<AudioListener>()) host.AddComponent<AudioListener>();
-            story.voice=host.AddComponent<AudioSource>();
-            story.voice.playOnAwake=false;
-            story.thump=CreateHit(false);
+            story.dialogue = host.AddComponent<AudioSource>();
+            story.dialogue.playOnAwake = false;
+            foreach (var cue in Cues)
+            {
+                if (story.clips.ContainsKey(cue.clip)) continue;
+                try
+                {
+                    // StreamingAssets stores trimmed mono signed 16-bit little-endian PCM.
+                    var bytes = File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,
+                        "Prologue", cue.clip + ".bytes"));
+                    if (bytes.Length < 2 || bytes.Length % 2 != 0) throw new InvalidDataException(cue.clip);
+                    var samples = new float[bytes.Length / 2];
+                    for (int i = 0; i < samples.Length; i++)
+                        samples[i] = System.BitConverter.ToInt16(bytes, 2 * i) / 32768f;
+                    var clip = AudioClip.Create(cue.clip, samples.Length, 1, 32000, false);
+                    clip.SetData(samples, 0);
+                    story.clips.Add(cue.clip, clip);
+                }
+                catch (System.Exception error)
+                {
+                    Debug.LogWarning("Opening audio unavailable: " + error.Message);
+                }
+            }
             story.streak=new Texture2D(128,32,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
             for (int y=0;y<32;y++)
             for (int x=0;x<128;x++)
@@ -96,20 +142,33 @@ namespace FireRescue
 
         internal void UpdateAudio()
         {
-            float time=Time.unscaledTime-startTime;
-            while(!Finished && played<Accents.Length && time>=Accents[played])
+            // Start on the first update so player initialization cannot consume the opening beats.
+            if (!started)
             {
-                int beat=played++;
-                if(time-Accents[beat]>.18f) continue;
-                voice.pitch=1.45f-.21f*beat;
-                voice.PlayOneShot(thump,.36f+.16f*beat);
+                startTime = Time.unscaledTime;
+                started = true;
+            }
+            float time=Time.unscaledTime-startTime;
+            while (!Finished && nextCue < Cues.Length)
+            {
+                var cue = Cues[nextCue];
+                float elapsed = time - Beats[cue.beat].start - cue.delay;
+                if (elapsed < 0) break;
+                nextCue++;
+                if (elapsed < .35f && clips.TryGetValue(cue.clip, out var clip))
+                    dialogue.PlayOneShot(clip, cue.gain);
             }
         }
 
         public void Release()
         {
-            if(voice) Object.Destroy(voice);
-            if(thump) Object.Destroy(thump);
+            if (dialogue)
+            {
+                dialogue.Stop();
+                Object.Destroy(dialogue);
+            }
+            foreach (var clip in clips.Values) Object.Destroy(clip);
+            clips.Clear();
             if(streak) Object.Destroy(streak);
             foreach (var frame in frames)
                 if (frame) Object.Destroy(frame);
@@ -129,8 +188,9 @@ namespace FireRescue
             var beat = Beats[index];
             float elapsed = time - beat.start;
             bool last=index==Beats.Length-1;
-            int syllable=time>=Accents[3]?2:time>=Accents[2]?1:0;
-            float pulse=last ? Mathf.Exp(-7*(time-Accents[syllable+1]))*(.48f+.26f*syllable)
+            int syllable = elapsed >= .68f ? 2 : elapsed >= .32f ? 1 : 0;
+            float accent = syllable == 2 ? .68f : syllable == 1 ? .32f : 0f;
+            float pulse=last ? Mathf.Exp(-7*(elapsed-accent))*(.48f+.26f*syllable)
                 : index==2 ? .32f*Mathf.Exp(-6*elapsed) : 0;
             float fade=1-Mathf.SmoothStep(0,1,(time-28.56f)/.34f);
             float impact = time >= 18.8f ? Mathf.Exp(-6 * (time - 18.8f)) : 0;

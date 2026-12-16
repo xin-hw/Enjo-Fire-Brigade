@@ -60,6 +60,7 @@ namespace FireRescue
         public void AddVapor(Vector3 point, double volume, bool darkSmoke = false)
         {
             if (volume <= 0d) return;
+            if (!darkSmoke) GameplayAudio.Vapor(volume);
             credit += volume;
             if (credit < volumePerPuff) return;
             int count = (int)(credit / volumePerPuff);

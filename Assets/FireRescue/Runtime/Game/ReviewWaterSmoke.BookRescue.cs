@@ -428,8 +428,17 @@ namespace FireRescue
                 story.ManFire.IsBurning && !story.FridgeFire.IsBurning && !story.Soda.isActiveAndEnabled &&
                 story.Soda.transform.parent==pose.BottleHand && story.ActionPrompt == null,
                 $"Ordinary trail ({story.TrailIgnitions}), resident drinking by cold fridge, bottle locked");
-            Need(verifySofaPowder ? story.Line?.Contains("無糖") == true : story.Line == null,
-                verifySofaPowder ? "One short sugar-free cola joke at the fridge" : "Fridge dialogue clears on its own");
+            Need(verifySofaPowder ? story.Line?.Contains("無糖") == true :
+                story.Line == null || story.Line.Contains("汽水就給妳"), "Fridge dialogue follows the drinking sequence");
+            if (arguments.Contains("--verify-soda-hint"))
+            {
+                for (int i=0; i<600 && story.Line?.Contains("無糖")==true; i++) { Step(); if(i%4==3) yield return null; }
+                Need(story.Line?.Contains("汽水就給妳")==true && story.ManFire.IsBurning && !story.BottleGiven,
+                    "Soda hint appears while the man is burning and the bottle is locked");
+                for(int i=0;i<100;i++) { Step(); if(i%4==3) yield return null; }
+                yield return Record("soda-hint");
+                yield break;
+            }
             Vector3 fridgePosition = story.Man.position;
             yield return Record("02-at-fridge");
             yield return WalkSafe(new Vector3(.38f,.1f,-3.42f));
@@ -518,7 +527,7 @@ namespace FireRescue
             for(int i=0;i<230;i++) { Step(); if(i%4==3) yield return null; }
             Need(story.Line?.Contains("白頭偕老") == true, "Powder reply stays visible past the previous cutoff");
             for(int i=0;i<210;i++) { Step(); if(i%4==3) yield return null; }
-            Need(story.Line.Contains("心跳") && story.Man.position==fridgePosition,"Cola heartbeat joke follows powder joke");
+            Need(story.Line?.Contains("等一下求婚要用")==true && story.Man.position==fridgePosition,"Pull-tab proposal follows the powder joke");
             if (verifyGasFlowView) yield return Record("gas-flow-before");
             yield return SprayPath(new Vector3(-1,.1f,-2),new Vector3(-1,.1f,-3),verifyGasFlowView ? 126 : 36,captureLabel:"gas-flow-sweep");
             Need(story.Soda.DrawnAmount>0 && !spray.IsSpraying && gasView.VisibleLines==0,"Real gas leaves bottle and clears on release");

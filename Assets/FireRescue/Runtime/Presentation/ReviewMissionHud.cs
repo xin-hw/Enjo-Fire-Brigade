@@ -11,6 +11,8 @@ namespace FireRescue
         [SerializeField] FluidSource[] supplySlots = System.Array.Empty<FluidSource>();
         Font font;GUIStyle timer,text,hint,result;
         GUIStyle datingText, blockText, browser, contact;
+        internal static readonly float[] MessageTimes = { 0, 2.1f, 3.55f, 4.55f, 5.85f };
+        internal const float BlockedAt = 8.35f;
         GUIStyle message, sender, key, action;
         static readonly string[] Buttons = { "WASD", "左鍵", "右鍵", "E", "Q", "滑鼠側鍵" };
         static readonly string[] Actions = { "移動", "拿斧／劈門", "噴灑", "拿取／接管", "放下物品", "按住找補給" };
@@ -27,6 +29,7 @@ namespace FireRescue
             var camera = Camera.main;
             if (!camera || !mission || !mission.BookRescue) return;
             ThemeMusic.EnsurePlaying();
+            gameObject.AddComponent<GameplayAudio>().Bind(mission, hose);
             camera.gameObject.AddComponent<HudGlass>().Bind(this);
             foreach (var source in supplySlots)
                 if (source) source.gameObject.AddComponent<SupplyContents>();
@@ -109,7 +112,7 @@ namespace FireRescue
                 Color rose = new Color32(213,53,82,255);
                 Color blush = new Color32(255,233,235,255);
                 Color muted = new Color32(246,245,248,255);
-                bool blocked=t>8.35f;
+                bool blocked=t>BlockedAt;
                 // Browser chrome, tab and address bar.
                 Paint(new Rect(65,90,616,560),new Color(.12f,.06f,.04f,.22f),19);
                 Paint(new Rect(65,81,616,560),ink,19);
@@ -138,11 +141,11 @@ namespace FireRescue
                 GUI.Label(new Rect(311,165,95,48),blocked ? "離線" : "在線上",browser);
                 GUI.Label(new Rect(627,166,38,45),"•••",browser);
                 Paint(new Rect(218,217,460,1),chrome,0);
-                Bubble(387,231,273,67,BookRescueSequence.Joke,true,0);
-                Bubble(236,306,304,44,"好油喔，我宵夜都快吐出來了",false,2.1f);
-                Bubble(236,357,222,44,"倒是有本書很適合你",false,3.55f);
-                Bubble(236,408,236,44,BookRescueSequence.BookTitle,false,4.55f);
-                Bubble(375,460,285,67,"我書櫃有啊，就在電腦旁邊\n但我一個字都讀不下去",true,5.85f);
+                Bubble(387,231,273,67,BookRescueSequence.Joke,true,MessageTimes[0]);
+                Bubble(236,306,304,44,"好油喔，我宵夜都快吐出來了",false,MessageTimes[1]);
+                Bubble(236,357,222,44,"倒是有本書很適合你",false,MessageTimes[2]);
+                Bubble(236,408,236,44,BookRescueSequence.BookTitle,false,MessageTimes[3]);
+                Bubble(375,460,285,67,"我書櫃有啊，就在電腦旁邊\n但我一個字都讀不下去",true,MessageTimes[4]);
                 Paint(new Rect(218,567,460,1),chrome,0);
                 Paint(new Rect(235,580,425,44),blocked ? blush : muted,22);
                 if (blocked) GUI.Label(new Rect(235,580,425,44),"對方已封鎖你",blockText);

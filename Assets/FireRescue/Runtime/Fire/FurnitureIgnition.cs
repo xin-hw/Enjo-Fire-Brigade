@@ -54,6 +54,16 @@ namespace FireRescue
         }
 
         internal int Ignitions { get; private set; }
+        internal int BurningCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var piece in pieces)
+                    if (piece.Fire && piece.Fire.IsBurning) count++;
+                return count;
+            }
+        }
         internal int TvBursts { get; private set; }
         internal bool BookcaseBurning => pieces.Exists(p => p.Id == "Bedroom bookcase" && p.Fire && p.Fire.IsBurning);
         internal bool IsStudyFire(ObjectFire fire) => pieces.Exists(p => p.Study && p.Fire == fire);

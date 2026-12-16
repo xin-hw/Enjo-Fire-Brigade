@@ -31,6 +31,7 @@ namespace FireRescue
 
         internal void Play(Camera camera,Transform resident,Font font)
         {
+            GameplayAudio.PetalBurst();
             view=camera;
             source=resident.position+Vector3.up*1.1f;
             resident.gameObject.SetActive(false);
@@ -100,6 +101,7 @@ namespace FireRescue
         {
             age+=Time.captureDeltaTime>0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
             float reveal=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.85f,1.26f,age));
+            if (reveal > 0 && !title.gameObject.activeSelf) GameplayAudio.Victory();
             title.gameObject.SetActive(reveal>0);
             title.position=view.ViewportToWorldPoint(new(.5f,.61f+.03f*reveal,view.nearClipPlane+1));
             title.localScale=Vector3.one*(view.orthographicSize*.026f*(.78f+.22f*reveal));
