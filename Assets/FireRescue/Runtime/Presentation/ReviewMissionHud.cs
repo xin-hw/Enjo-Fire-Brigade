@@ -43,7 +43,7 @@ namespace FireRescue
                 pressAge = new float[PadButtons.Length];
                 if (LocalPads.HasKeyboard) keyboardAge = new float[Buttons.Length];
             }
-            ThemeMusic.EnsurePlaying();
+            ThemeMusic.ApplyVolume(PlayerPrefs.GetFloat(FireRescueMainMenu.VolumeKey, 1f));
             gameObject.AddComponent<GameplayAudio>().Bind(mission, hose);
             camera.gameObject.AddComponent<HudGlass>().Bind(this);
             foreach (var source in supplySlots)

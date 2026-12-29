@@ -1,5 +1,7 @@
+using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace FireRescue
 {
@@ -11,6 +13,9 @@ namespace FireRescue
         readonly AudioClip[] clips = new AudioClip[System.Enum.GetNames(typeof(Sound)).Length];
         readonly AudioSource[] loops = new AudioSource[4];
         AudioSource shots;
+        const float LevelGain = .084f;
+        AudioSource levelMusic;
+        AudioClip levelClip;
         FirstReviewMission mission;
         BookRescueSequence story;
         HoseConnection hose;
@@ -72,6 +77,38 @@ namespace FireRescue
             current = this;
         }
 
+        // The level track is optional and local. Never fall back to the title music.
+        IEnumerator Start()
+        {
+            foreach (string extension in new[] { ".ogg", ".mp3", ".wav" })
+            {
+                var path = Path.Combine(Application.streamingAssetsPath, "Level1" + extension);
+                if (!File.Exists(path)) continue;
+                var type = extension == ".ogg" ? AudioType.OGGVORBIS :
+                    extension == ".mp3" ? AudioType.MPEG : AudioType.WAV;
+                using var request = UnityWebRequestMultimedia.GetAudioClip(new System.Uri(path).AbsoluteUri, type);
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogWarning("Level music unavailable: " + request.error);
+                    continue;
+                }
+
+                levelClip = DownloadHandlerAudioClip.GetContent(request);
+                if (!levelClip || levelClip.loadState == AudioDataLoadState.Failed)
+                {
+                    if (levelClip) Destroy(levelClip);
+                    continue;
+                }
+                levelMusic = gameObject.AddComponent<AudioSource>();
+                levelMusic.playOnAwake = false;
+                levelMusic.loop = true;
+                levelMusic.volume = 0;
+                levelMusic.clip = levelClip;
+                yield break;
+            }
+        }
+
         void Play(Sound sound, float volume)
         {
             if (!mission.IsPaused && clips[(int)sound]) shots.PlayOneShot(clips[(int)sound], volume);
@@ -89,7 +126,6 @@ namespace FireRescue
         internal static void Victory()
         {
             if (!current) return;
-            ThemeMusic.DuckForVictory();
             current.Play(Sound.Win, .67f);
         }
 
@@ -118,6 +154,10 @@ namespace FireRescue
             {
                 paused = mission.IsPaused;
                 if (paused) shots.Pause(); else shots.UnPause();
+                if (levelMusic && levelMusic.volume > 0)
+                {
+                    if (paused) levelMusic.Pause(); else levelMusic.UnPause();
+                }
                 foreach (var source in loops)
                     if (paused) source.Pause(); else source.UnPause();
             }
@@ -139,6 +179,14 @@ namespace FireRescue
             }
 
             bool active = mission.CurrentStatus == FirstReviewMission.Status.Active;
+            if (levelMusic)
+            {
+                bool play = active && !story.InIntro;
+                if (play && levelMusic.volume == 0) levelMusic.Play();
+                levelMusic.volume = Mathf.MoveTowards(levelMusic.volume, play ? LevelGain : 0,
+                    Time.unscaledDeltaTime * LevelGain / (play ? .8f : .35f));
+                if (!play && levelMusic.volume == 0 && levelMusic.isPlaying) levelMusic.Stop();
+            }
             if (previous != hose.Source)
             {
                 previous = hose.Source;
@@ -200,6 +248,7 @@ namespace FireRescue
             if (current == this) current = null;
             if (doors != null)
                 foreach (var door in doors) if (door) door.HitReceived -= Knock;
+            if (levelClip) Destroy(levelClip);
             foreach (var clip in clips) if (clip) Destroy(clip);
         }
     }

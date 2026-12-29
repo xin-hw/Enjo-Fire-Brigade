@@ -4,51 +4,39 @@ using UnityEngine.Networking;
 
 namespace FireRescue
 {
+    // Owned by the title screen. No music object or loop survives a scene change.
     public sealed class ThemeMusic : MonoBehaviour
     {
-        static ThemeMusic current;
         const float DefaultGain = .42f * .2f;
-        const float VictoryGain = .085f * .2f;
         // Some desktop players still initialize an audio device during automated replays.
         static readonly bool SilentRun = System.Array.Exists(System.Environment.GetCommandLineArgs(),
             arg => arg == "-noaudio" || arg == "--verify-water");
         internal static void ApplyVolume(float value) => AudioListener.volume = SilentRun ? 0f : Mathf.Clamp01(value);
+
         AudioClip theme;
         AudioSource music;
-        bool pausedForOpening;
-        float duckUntil;
+        bool started;
+        bool playing;
 
-        internal static void DuckForVictory()
+        internal void SetOnHome(bool home, bool leaving)
         {
-            if (current) current.duckUntil = Time.unscaledTime + 2.7f;
-        }
-
-        void Update()
-        {
+            // Only the current menu state can start playback, even if the WAV loaded late.
             if (!music) return;
-            bool duck = Time.unscaledTime < duckUntil;
-            music.volume = Mathf.MoveTowards(music.volume, duck ? VictoryGain : DefaultGain,
-                Time.unscaledDeltaTime * (duck ? .6f : .12f));
-        }
-
-        internal static void PauseForOpening()
-        {
-            if (!current) return;
-            current.pausedForOpening = true;
-            if (current.music) current.music.Pause();
-        }
-
-        internal static void EnsurePlaying()
-        {
-            if (current)
+            if (home != playing)
             {
-                if (current.pausedForOpening && current.music) current.music.UnPause();
-                current.pausedForOpening = false;
-                return;
+                playing = home;
+                if (!home) music.Pause();
+                else
+                {
+                    music.volume = 0;
+                    if (started) music.UnPause();
+                    else music.Play();
+                    started = true;
+                }
             }
-            ApplyVolume(PlayerPrefs.GetFloat(FireRescueMainMenu.VolumeKey, 1f));
-            current = new GameObject("FireRescue • Theme").AddComponent<ThemeMusic>();
-            DontDestroyOnLoad(current.gameObject);
+            if (home)
+                music.volume = Mathf.MoveTowards(music.volume, leaving ? 0 : DefaultGain,
+                    Time.unscaledDeltaTime * DefaultGain / (leaving ? .10f : .20f));
         }
 
         IEnumerator Start()
@@ -59,23 +47,19 @@ namespace FireRescue
             if (request.result != UnityWebRequest.Result.Success)
             {
                 Debug.LogWarning("Theme unavailable: " + request.error);
-                Destroy(gameObject);
                 yield break;
             }
             theme = DownloadHandlerAudioClip.GetContent(request);
             music = gameObject.AddComponent<AudioSource>();
+            music.playOnAwake = false;
             music.clip = theme;
-            music.volume = DefaultGain;
             music.loop = true;
             music.spatialBlend = 0;
-            music.Play();
-            if (pausedForOpening) music.Pause();
         }
 
         void OnDestroy()
         {
             if (theme) Destroy(theme);
-            if (current == this) current = null;
         }
     }
 }

@@ -2,6 +2,23 @@
 
 > 後續每次修改請在此檔案新增一筆版本紀錄，不覆蓋舊紀錄。
 
+## 2026-12-30 v0.6.2 全螢幕畫質與第一關音樂
+
+- 收錄上一筆本機版的原生解析度與主選單音樂調整。GameplayAudio 從本機 StreamingAssets 選擇一個 Level1.ogg、Level1.mp3 或 Level1.wav。交友軟體劇情結束後才淡入，暫停時留在原位，輸贏時淡出，重開及回選角釋放，沒有音檔時保留音效。只有音樂網頁連結，這次下載包沒有新增曲目
+- 從暫存區匯出到 Builds/Publish062/Project。Unity 6000.5.0b9 缺有效授權，建置退出 198。沿用 v0.6.1 的 x64 Mono 播放器（內部 0.4），Unity 隨附 Roslyn 編譯專案版與含舊機器人眼睛修正的相容版，只有 CookingOilIncident 既有三個 CS0414 警告
+- 全程 -noaudio，SilentOGG、SilentMP3、SilentWAV 用獨立的靜音測試檔查播放狀態、淡入、暫停、繼續、勝利和重開。Missing 測試無音檔。NativeToggle 檢查主選單、收藏冊、設定、選角、進關與重開，並測試 1280×720 視窗切回 2560×1440。未外放試聽，作者尚未確認
+- 同一台螢幕用鍵鼠與三支模擬手把重播四人進屋。Previous 以 v0.6.1 的低解析度全螢幕設定輸出 1280×720，Current 未指定解析度，會回到 2560×1440。兩邊都打開入口、浴室和廚房門。看過畫面與對照圖。影片為無音訊左右對照，3840×1080、30 fps、802 幀，完整解碼通過
+- Windows ZIP 解壓後 236 檔與打包前一致，與 v0.6.1 相比只有 Assembly-CSharp.dll 改變。Single 用解壓版走到交書結關，REVIEW_WATER_PASS。ZIP SHA-256 `00b366856ba834e3c3ed426490939ef984df08ad2281b2a276daf3e73c31e1e7`
+
+## 2026-12-29 全螢幕原生解析度與主選單音樂（v0.6.1 本機試玩版）
+
+- 從 4bd8c76 的 Windows 播放器重現。2560×1440 螢幕上的 FullScreenWindow 記住了 1280×720，Unity 回報的 currentResolution 和第一關相機也是 1280×720。原本的全螢幕開關只切顯示模式，主選單合成另固定在 1600×900
+- FireRescueMainMenu 改讀 mainWindowDisplayInfo，啟動與切入全螢幕都使用所在螢幕的解析度。切回視窗保留原尺寸，未指定時用 1280×720 並限制在工作區。尊重命令列指定的尺寸。TitleArtwork、前導字幕玻璃、主選單和選角卡片依 16:9 內容區重建畫布，保留原圖與版面
+- ThemeMusic 改由主選單持有。開場、設定、收藏冊、選角和第一關不播主題曲，返回主選單才淡入。ReviewMissionHud 僅套用總音量，GameplayAudio 保留音效與通關短音樂，拿掉跨場景主題曲及它的勝利降音量邏輯。未加新關卡 BGM
+- Builds/DisplayMusic061 的 Before、Fixed720 和 NaturalToggle 分別記錄舊版、指定尺寸與重新啟動。這台電腦的全螢幕已記為 2560×1440，視窗仍為 1280×720。看過選單、第一關、16:10 視窗和四人選角。720p-vs-1440p.png 左側把舊截圖等比例放大，右側為新截圖相同位置
+- 全程 -noaudio，核對音源狀態，未外放試聽。測過完整開場與跳過、選單來回、暫停、重玩、鍵鼠加三支模擬手把。沿用 v0.6.1 的 Windows x64 Mono 播放器與眼睛相容修正。專案與遊戲程式皆編譯成功，僅有原本 CookingOilIncident 的三個 CS0414。解壓後 236 個檔案一致，Single 交書一次結關，REVIEW_WATER_PASS
+- 試玩位置 `Builds/DisplayMusic061/Windows/FireRescue.exe`，未發佈，畫面及聽感待作者確認
+
 ## 2026-12-29 v0.6.1 鍵鼠與手把同玩、火災收藏冊
 
 - 在 v0.6.0 的 LocalPads 與 LocalPlayerInput 加入一組鍵鼠，保留四手把上限。鍵鼠先選角時保留選擇，手把先選時可按空白鍵加入。選角顯示鍵鼠玩家，全員準備後可用 Enter、☰ START 或點出發。各自移動、瞄準、接拔管和噴灑，保留斷線暫停

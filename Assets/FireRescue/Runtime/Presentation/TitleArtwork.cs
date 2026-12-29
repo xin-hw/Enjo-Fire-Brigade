@@ -49,6 +49,15 @@ namespace FireRescue
             return art;
         }
 
+        public void Resize(int width, int height)
+        {
+            if (!canvas || (canvas.width == width && canvas.height == height)) return;
+            canvas.Release();
+            canvas.width = width;
+            canvas.height = height;
+            lastFrame = -1;
+        }
+
         public Texture Frame(Texture fallback)
         {
             if (!canvas) return fallback;

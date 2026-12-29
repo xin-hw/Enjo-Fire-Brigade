@@ -8,6 +8,9 @@ namespace FireRescue
         public const string FirstLevel = "FirstReview1027";
         internal const string VolumeKey = "FireRescue.MasterVolume";
         const string FullScreenKey = "FireRescue.FullScreen";
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        static Vector2Int windowSize = new(1280, 720);
+#endif
         const float ReleaseLeadTime = .14f;
 
         [SerializeField] Texture2D titleArt;
@@ -105,7 +108,7 @@ namespace FireRescue
         GUIStyle sliderTrack;
         GUIStyle sliderThumb;
         float volume;
-        bool fullscreen;
+        ThemeMusic theme;
         bool settingsOpen;
         bool choosingSkin;
         int chosenSkin;
@@ -121,16 +124,11 @@ namespace FireRescue
             volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
             if (!FindAnyObjectByType<AudioListener>()) gameObject.AddComponent<AudioListener>();
             ThemeMusic.ApplyVolume(volume);
-            fullscreen = PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) != 0;
-            if (Screen.fullScreen != fullscreen)
-                Screen.fullScreen = fullscreen;
+            if (!returnToSelection) RestoreDisplay();
 
             var lens = Resources.Load<Shader>("MenuLiquidGlass");
             if (titleArt && lens && lens.isSupported)
-            {
                 glass = new Material(lens);
-                composition = new RenderTexture(1600, 900, 0) { name = "Menu glass over title art" };
-            }
             titleMotion = new TitleArtwork();
             if (returnToSelection)
             {
@@ -139,8 +137,14 @@ namespace FireRescue
             }
             else
                 story = OpeningStory.Load(font,gameObject);
-            if (story == null) ThemeMusic.EnsurePlaying();
-            else ThemeMusic.PauseForOpening();
+        }
+
+        void LateUpdate()
+        {
+            // A return from a mission can open character selection directly.
+            bool home = story == null && !choosingSkin && !settingsOpen && !guide.IsOpen && !starting;
+            if (home && !theme) theme = gameObject.AddComponent<ThemeMusic>();
+            if (theme) theme.SetOnHome(home, pendingIndex >= 0);
         }
 
         void OnDestroy()
@@ -259,7 +263,6 @@ namespace FireRescue
                 {
                     story.Release();
                     story = null;
-                    ThemeMusic.EnsurePlaying();
                 }
                 return;
             }
@@ -290,6 +293,7 @@ namespace FireRescue
             GUI.matrix = Matrix4x4.TRS(offset, Quaternion.identity, new Vector3(scale, scale, 1));
 
             var input = Event.current;
+            if (input.type == EventType.Repaint) FitArtwork(scale);
             if (story != null)
             {
                 story.Draw(Composition, titleArt, this);
@@ -320,6 +324,21 @@ namespace FireRescue
             else
                 DrawHome();
             GUI.matrix = previous;
+        }
+
+        void FitArtwork(float scale)
+        {
+            // The layout stays at 1920 × 1080. Only render the area inside the letterbox.
+            int width = Mathf.Max(1, Mathf.RoundToInt(Composition.width * scale));
+            int height = Mathf.Max(1, Mathf.RoundToInt(Composition.height * scale));
+            titleMotion.Resize(width, height);
+            if (!glass || (composition && composition.width == width && composition.height == height)) return;
+
+            Destroy(cardBackdrop);
+            cardBackdrop = null;
+            Destroy(composition);
+            composition = new RenderTexture(width, height, 0) { name = "Menu glass over title art" };
+            glassDirty = true;
         }
 
         void CreateStyles()
@@ -426,7 +445,7 @@ namespace FireRescue
             if (!Mathf.Approximately(adjusted, volume))
                 SetVolume(adjusted);
 
-            Pill(SettingsPills[1], fullscreen ? "全螢幕　開" : "全螢幕　關", 1);
+            Pill(SettingsPills[1], Screen.fullScreen ? "全螢幕　開" : "全螢幕　關", 1);
             Pill(SettingsPills[2], "返回", 2);
         }
 
@@ -807,10 +826,49 @@ namespace FireRescue
             PlayerPrefs.SetFloat(VolumeKey, volume);
         }
 
+        static void RestoreDisplay()
+        {
+            // Keep explicit window sizes for captures and user-supplied launch options.
+            bool fullscreen = PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) != 0;
+            foreach (string arg in System.Environment.GetCommandLineArgs())
+            {
+                if (arg == "-screen-width" || arg == "-screen-height") return;
+                if (arg == "-screen-fullscreen") fullscreen = Screen.fullScreen;
+            }
+            SetFullscreen(fullscreen);
+        }
+
+        static void SetFullscreen(bool fullscreen)
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            // Unity can remember a low-resolution back buffer even in borderless fullscreen.
+            // currentResolution also reports that buffer on Windows, not the desktop size.
+            var display = Screen.mainWindowDisplayInfo;
+            if (fullscreen && display.width > 0 && display.height > 0)
+            {
+                if (!Screen.fullScreen) windowSize = new Vector2Int(Screen.width, Screen.height);
+                if (!Screen.fullScreen || Screen.width != display.width || Screen.height != display.height)
+                    Screen.SetResolution(display.width, display.height, FullScreenMode.FullScreenWindow);
+                return;
+            }
+            if (!fullscreen && Screen.fullScreen)
+            {
+                // Simply clearing fullScreen leaves a desktop-sized window under the taskbar.
+                var area = display.workArea;
+                float fit = Mathf.Min(1f, .92f * area.width / windowSize.x, .92f * area.height / windowSize.y);
+                if (fit <= 0) fit = 1;
+                Screen.SetResolution(Mathf.RoundToInt(windowSize.x * fit), Mathf.RoundToInt(windowSize.y * fit),
+                    FullScreenMode.Windowed);
+                return;
+            }
+#endif
+            if (Screen.fullScreen != fullscreen) Screen.fullScreen = fullscreen;
+        }
+
         void ToggleFullscreen()
         {
-            fullscreen = !fullscreen;
-            Screen.fullScreen = fullscreen;
+            bool fullscreen = !Screen.fullScreen;
+            SetFullscreen(fullscreen);
             PlayerPrefs.SetInt(FullScreenKey, fullscreen ? 1 : 0);
             PlayerPrefs.Save();
         }
