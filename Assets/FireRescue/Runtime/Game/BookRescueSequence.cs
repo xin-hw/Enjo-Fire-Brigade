@@ -92,7 +92,34 @@ namespace FireRescue
         public Transform Man => man.transform;
         bool BookBlocked => Furniture.BookcaseBurning && !book.IsHeld && !book.IsDelivered;
         public bool CanTakeBook => handedOver && !BookBlocked;
-        internal bool HoldingBook => book && hands && hands.HeldItem == book;
+        PlayerCarryInteraction[] team;
+        PlayerCarryInteraction BookHolder()
+        {
+            if (team!=null)
+                foreach(var actor in team) if(actor && actor.HeldItem==book) return actor;
+            return hands && hands.HeldItem==book ? hands : null;
+        }
+        internal bool HoldingBook => book && BookHolder();
+        PlayerCarryInteraction OfferTarget()
+        {
+            var target=hands;
+            float best=float.PositiveInfinity;
+            if(team!=null)
+                foreach(var actor in team)
+                {
+                    float distance=(actor.transform.position-Man.position).sqrMagnitude;
+                    if(actor.IsCarrying || distance>=best) continue;
+                    best=distance;
+                    target=actor;
+                }
+            return target;
+        }
+        bool Entered()
+        {
+            bool Inside(Vector3 p) => p.z>=entryBounds.max.z+.1f && p.x>=entryBounds.min.x && p.x<=entryBounds.max.x;
+            if(team!=null) foreach(var actor in team) if(Inside(actor.transform.position)) return true;
+            return Inside(hose.transform.position);
+        }
         SprayEmitter emitter;
         float electricalWarningTime;
         internal bool ShowElectricalWarning => electricalWarningTime > 0;
@@ -114,6 +141,10 @@ namespace FireRescue
         {
             get
             {
+                var hands = BookHolder() ?? this.hands;
+                if (team != null && !HoldingBook)
+                    foreach (var member in team)
+                        if (member && (member.HeldSupply || member.NearbyItem == book)) { hands = member; break; }
                 if (hands.CanDeliver) return "E　交書";
                 if (hands.NearbyItem == book && CanTakeBook) return "E　拿書";
                 if (hands.HeldSupply)
@@ -178,6 +209,10 @@ namespace FireRescue
         {
             if (manFire) manFire.OilContactedByWater -= OnOilWater;
             if (emitter) emitter.ParticleImpacted -= OnSprayImpact;
+            if (team != null)
+                for (int i = 1; i < team.Length; i++)
+                    if (team[i] && team[i].TryGetComponent<SprayEmitter>(out var other))
+                        other.ParticleImpacted -= OnSprayImpact;
         }
 
         void OnSprayImpact(SprayEmitter.ParticleImpact impact)
@@ -233,6 +268,16 @@ namespace FireRescue
             var entrance = entryBounds.center;
             hose.transform.SetPositionAndRotation(new Vector3(entrance.x,.12f,entrance.z - 1.03f), Quaternion.identity);
             controller.enabled = enabledBefore;
+            if(LocalCrew.Players.Length>0)
+            {
+                LocalCrew.Place(hose.transform.position);
+                team=new PlayerCarryInteraction[LocalCrew.Players.Length];
+                for(int i=0;i<team.Length;i++)
+                {
+                    team[i]=LocalCrew.Players[i].GetComponent<PlayerCarryInteraction>();
+                    if(i!=0) team[i].GetComponent<SprayEmitter>().ParticleImpacted+=OnSprayImpact;
+                }
+            }
             Man.SetPositionAndRotation(new Vector3(4.71f,.115f,4.33f), Quaternion.identity);
             chair = root.Find("Office");
             if (chair)
@@ -330,9 +375,7 @@ namespace FireRescue
             switch (CurrentStage)
             {
                 case Stage.WaitingAtDesk:
-                    var player = hose.transform.position;
-                    if (!entry.IsBroken || player.z < entryBounds.max.z + .1f ||
-                        player.x < entryBounds.min.x || player.x > entryBounds.max.x)
+                    if (!entry.IsBroken || !Entered())
                     {
                         man.Pose(dt,0,true,false,false,false,false);
                         return;
@@ -370,13 +413,15 @@ namespace FireRescue
                     break;
                 case Stage.Sharing:
                     // Finish the last sip and turn the bottle toward the firefighter before it changes hands.
-                    Vector3 toPlayer = Vector3.ProjectOnPlane(hose.transform.position - Man.position, Vector3.up);
+                    var receiver=OfferTarget();
+                    Vector3 toPlayer = Vector3.ProjectOnPlane(receiver.transform.position - Man.position, Vector3.up);
                     if (stageAge < 1f && toPlayer.sqrMagnitude > .01f)
                         Man.rotation = Quaternion.RotateTowards(Man.rotation, Quaternion.LookRotation(toPlayer), dt * 390f);
                     if (!handedOver && stageAge >= OfferDuration)
                     {
                         soda.enabled = true;
-                        handedOver = hands.TakeBottle(bottle);
+                        handedOver = receiver.TakeBottle(bottle);
+                        if(handedOver && team!=null) foreach(var actor in team) actor.TrackBottle(bottle);
                         if (!handedOver) soda.enabled = false;
                     }
                     break;
@@ -412,9 +457,9 @@ namespace FireRescue
             man.Pose(dt, travelled, AwaitingEntry, hasBottle || CurrentStage == Stage.TakingSoda, drinking,
                 CurrentStage == Stage.Sharing && stageAge < OfferDuration + .21f, false);
             if (hasBottle) man.GripBottle(soda.transform);
-            if (CanTakeBook && hands.HeldItem == book)
+            if (CanTakeBook && BookHolder() is PlayerCarryInteraction holder)
             {
-                Vector3 approach = Vector3.ProjectOnPlane(hose.transform.position - Man.position, Vector3.up);
+                Vector3 approach = Vector3.ProjectOnPlane(holder.transform.position - Man.position, Vector3.up);
                 if (approach.sqrMagnitude > .01f && approach.sqrMagnitude < 9f)
                 {
                     Man.rotation = Quaternion.RotateTowards(Man.rotation, Quaternion.LookRotation(approach), dt * 360f);

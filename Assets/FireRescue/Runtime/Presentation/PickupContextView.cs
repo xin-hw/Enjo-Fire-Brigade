@@ -48,7 +48,8 @@ namespace FireRescue
         void OnGUI() => DrawPrompts(null);
         void DrawPrompts(HudGlass glass)
         {
-            if(!view)return;
+            // CrewHud shows each player's own pickup and hose actions together.
+            if (!view || LocalPads.Count > 0) return;
             float scale=Screen.height/720f;
             if (!glass)
             {

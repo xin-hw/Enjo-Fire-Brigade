@@ -41,6 +41,14 @@ namespace FireRescue
                 part.position = destination + turn * (part.position - origin);
                 part.rotation = turn * part.rotation;
             }
+            // Sit on the left edge of the desktop, outside the monitor and keyboard.
+            var deskTop = desk.Find("Desk");
+            if (deskTop)
+            {
+                var top = deskTop.GetComponent<Renderer>().bounds;
+                Create("Tower", new Bounds(new Vector3(top.min.x + .20f, top.max.y + .24f, top.center.z),
+                    new Vector3(.292f, .48f, .488f)), 90, desk);
+            }
             var table = level.Find(team + "RoundSideTable");
             table.position = new Vector3(2.40f, table.position.y, -4.32f);
             Place("Wine", 2.45f, .77f, 1.92f, 1.65f, .34f, 90);
@@ -286,6 +294,28 @@ namespace FireRescue
             var bounds = new Bounds(new Vector3(x, .1f + height / 2, z), new Vector3(width, height, depth));
             var model = Create(name, bounds, yaw, level);
             if (model && solid) model.AddComponent<BoxCollider>();
+        }
+
+        internal bool FitStatue(Transform visual)
+        {
+            var old = visual.GetComponentInChildren<MeshRenderer>();
+            if (!old || !Load("Statue")) return false;
+            // Preserve the renderer tracked by the interaction outline and the original hose port.
+            var source = visual.parent;
+            var model = models["Statue"];
+            var t = old.transform;
+            if (t != visual && t.parent != visual) t.SetParent(visual, false);
+            visual.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            visual.localScale = Vector3.one;
+            old.GetComponent<MeshFilter>().sharedMesh = model.mesh;
+            old.sharedMaterials = model.materials;
+            t.localRotation = Quaternion.identity;
+            var bounds = model.mesh.bounds;
+            t.localScale = Vector3.one * (1.38f / bounds.size.y);
+            t.localPosition = new Vector3(0, .69f, 0) - bounds.center * t.localScale.x;
+            var outline = source.GetComponent<InteractionOutlineTarget>();
+            if (outline) outline.Rebuild();
+            return true;
         }
 
         GameObject Create(string name, Bounds target, float yaw, Transform parent)

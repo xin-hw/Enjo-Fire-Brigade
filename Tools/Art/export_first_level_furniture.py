@@ -4,6 +4,8 @@ root = pathlib.Path.cwd()
 out = root / 'Assets/StreamingAssets/Furniture'
 out.mkdir(exist_ok=True)
 names = {
+    '主機': 'Tower',
+    '雕像': 'Statue',
     '酒櫃': 'Wine',
     'MAN': 'Man',
     '草': 'Grass',

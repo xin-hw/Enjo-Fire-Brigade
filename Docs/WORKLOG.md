@@ -2,6 +2,37 @@
 
 > 後續每次修改請在此檔案新增一筆版本紀錄，不覆蓋舊紀錄。
 
+## 2026-12-29 v0.6.0 同機多人預覽版
+
+- 以 v0.5.1 為基準，收錄同機合作、多人選角與提示、手把斷線暫停、玫瑰雕像和電腦主機。README 與 GitHub Release 共用操作表、選角截圖和四人操作影片
+- 從 Git 暫存區匯出 Assets、Packages、ProjectSettings，確認啟用 MainMenu 與 FirstReview1027。Unity 6000.5.0b9 執行 -buildWindows64Player 因缺少有效 Editor 授權退出 198，未產生新播放器
+- Builds/Publish060 使用 v0.5.1 的 Windows x64 Mono 播放器（內部 0.4）和這次的 StreamingAssets。以 Unity 隨附 Roslyn 分別編譯原始碼與相容舊播放器的版本，後者補回 Robot.prefab 的眼睛位置與縮放。兩次都只有 CookingOilIncident 既有的三個 CS0414 警告
+- ZIP 排除符號和測試程式，解壓後逐檔核對 235 個檔案，靜音執行 --verify-water --no-capture 通關。另用獨立副本模擬四支手把同時噴水、斷線、重開、返回選角及 2P 交書。紀錄在 Single/results.txt、CrewCheck/run.log、Route/results.txt。未接四支實體手把
+- 操作影片取自遊戲，使用模擬手把輸入，無聲，1080p 60 fps。ZIP SHA-256 為 5365f97617a2731508bdaf11574e1329c29dc5411f3b5c0173382b3deedd1ff1
+
+## 2026-12-29 同機多人 Liquid Glass 介面
+
+- CrewSelection、CrewGlass 與 FireRescueMainMenu 沿用車庫底圖、四張角色插畫與玻璃折射。加入、換角、準備和取消會壓下再回彈。色彩跟著玩家編號移動，三張卡鎖定後收起選角箭頭，全員準備好才顯示 START 出發
+- CrewHud、ReviewMissionHud、PickupContextView、HudGlass 與 LocalPlayerInput 集中排列玩家編號，閒置時淡出準星，接管、拔管等相同動作合併顯示。FirstLevelPause 顯示隊伍頭像、標出斷線者，接回手把後才能繼續
+- 本機 Builds/CrewGlass/Windows/FireRescue.exe 沿用 12/28 試玩版播放器和資產，重編 C#。已確認包含 XInput、沒有測試輸入。未改關卡與音量，未發布
+- 靜音測試用獨立的模擬手把版本。Test/edge.log 記錄四人同時加入、鎖角、未準備不能出發、退出與重新加入。Test/run.log 記錄斷線暫停、重接、四人同時噴射、重來與返回選角。浴室擁擠測試直接把四人放到馬桶旁
+- Builds/CrewGlass/Single/results.txt 單人通關。Route/results.txt 用四人場的 2P 跑第一關，測試起點對齊大門並讀取 2P 氣流，交書只結算一次。已檢視 1024×768 選角、1280×720 浴室與結局、1920×1080 選角與斷線畫面
+- Builds/CrewGlass/CrewGlass.mp4 為遊戲畫面，1080p、60 fps、15 秒、無聲。未接實體手把，四人操作手感與畫面仍待使用者確認
+
+## 2026-12-28 主機與倉庫雕像
+
+- 從 drive-download-20261228T153821Z-1-001.zip 的主機、雕像 .blend 匯出 Tower.bytes 和 Statue.bytes，保留內嵌貼圖。主機擺在螢幕左邊，沿用電腦起火事件
+- FirstLevelFurniture 與 SupplyContents 把倉庫粉袋改成玫瑰雕像，底座顯示粉量。保留原補給點、接頭、容量、粉末噴射與滅火規則
+- 本機 Builds/Dec28/Windows/FireRescue.exe 沿用四人試玩版播放器，重編程式。靜音檢查 level.png、statue.png、pc.png，補給測試見 supply.txt，確認半量、耗盡、重接不補充
+
+## 2026-12-26 同機手把合作試玩
+
+- Windows XInput 1–4 支，共用固定鏡頭。LocalPads 管理加入和選角，LocalCrew 建立各自的角色、工具與準星。未加入手把可沿用單人鍵鼠
+- 任一人可進屋啟動劇情，積水、資源與任務共用，汽水和書各一份。有人倒下全隊重來
+- 本機 Builds/Couch/Windows/FireRescue.exe 沿用 Publish051 的 0.4 播放器和資產，重編程式並保留舊播放器眼睛修正，未發布
+- 靜音測試記錄在 Builds/Couch。Test/run.log 模擬四組輸入，檢查選角、四個模型、移動、暫停與同時接水噴射。Single/results.txt 單人通關。Route/Single/results.txt 四人場由 2P 走完全程，測試將 2P 對齊門中央、停用斷線暫停並讀取 2P 的氣流元件，交書只完成一次
+- 已看選角、屋外與浴室截圖，四人擠在浴室時標記會重疊。未接實體手把，待四人確認瞄準、重連與難度
+
 ## 2026-12-16 v0.5.1 Windows 預覽版
 
 - 主旋律預設增益由 0.42 改為 0.084，通關時降至 0.017，保留原本淡入淡出時間及主音量。開場沒有配樂，配音和音效增益不變。

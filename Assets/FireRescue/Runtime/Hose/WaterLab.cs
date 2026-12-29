@@ -72,13 +72,23 @@ namespace FireRescue
         public double SourceRemaining => source.RemainingAmount;
         public double FloorVolume => floorWater.Volume;
         public double CounterVolume => counterWater.Volume;
-        public double Discharged => drained + emitter.WaterDiscarded;
+        SprayEmitter[] partners=System.Array.Empty<SprayEmitter>();
+        public double Discharged
+        {
+            get
+            {
+                double total=drained+emitter.WaterDiscarded;
+                foreach(var other in partners) total+=other.WaterDiscarded;
+                return total;
+            }
+        }
         public double Evaporated { get; private set; }
         public double Airborne
         {
             get
             {
                 double water = emitter.AirborneWaterAmount;
+                foreach(var other in partners) water+=other.AirborneWaterAmount;
                 for (int i = 0; i < splashCount; i++) water += splashes[i].Volume;
                 return water;
             }
@@ -200,12 +210,22 @@ namespace FireRescue
         void OnEnable()
         {
             emitter.ParticleImpacted += DepositImpact;
+            if(useLevelSurfaces && LocalCrew.Players.Length>1)
+            {
+                partners=new SprayEmitter[LocalCrew.Players.Length-1];
+                for(int i=0;i<partners.Length;i++)
+                {
+                    partners[i]=LocalCrew.Players[i+1].GetComponent<SprayEmitter>();
+                    partners[i].ParticleImpacted+=DepositImpact;
+                }
+            }
             if (doors != null) foreach (var door in doors) door.StateChanged += RefreshFloorObstacles;
         }
 
         void OnDisable()
         {
             emitter.ParticleImpacted -= DepositImpact;
+            foreach(var other in partners) if(other) other.ParticleImpacted-=DepositImpact;
             if (doors != null) foreach (var door in doors) door.StateChanged -= RefreshFloorObstacles;
         }
 
@@ -367,7 +387,9 @@ namespace FireRescue
         {
             floorWater.Refresh(waterTime);
             counterWater.Refresh(waterTime);
-            if (emitter.ActiveParticleCount == 0 && splashCount == 0)
+            int particles=emitter.ActiveParticleCount;
+            foreach(var other in partners) particles+=other.ActiveParticleCount;
+            if (particles == 0 && splashCount == 0)
             {
                 if (dropMesh.vertexCount != 0) dropMesh.Clear();
                 return;
@@ -377,9 +399,12 @@ namespace FireRescue
             uvs.Clear();
             colors.Clear();
             triangles.Clear();
-            for (int i = 0; i < emitter.ActiveParticleCount; i++)
+            for(int player=0;player<=partners.Length;player++)
             {
-                var drop = emitter.GetParticle(i);
+              var stream=player==0?emitter:partners[player-1];
+              for (int i = 0; i < stream.ActiveParticleCount; i++)
+              {
+                var drop = stream.GetParticle(i);
                 if (drop.Element != ElementKind.Water) continue;
                 Vector3 path = drop.Position - drop.TrailStart;
                 if (path.sqrMagnitude < .000025f) continue;
@@ -387,6 +412,7 @@ namespace FireRescue
                 width *= Mathf.Lerp(.72f, 1f, Mathf.InverseLerp(.006f, .070f, drop.AgeSeconds));
                 AppendFragment(drop.TrailStart, drop.TrailMiddle, drop.Position, width, drop.Radius, drop.Seed,
                     (byte)Mathf.Lerp(137f, 220f, SprayEmitter.SampleVariation(drop.Seed, 103)), false);
+              }
             }
             for (int i = 0; i < splashCount; i++)
             {

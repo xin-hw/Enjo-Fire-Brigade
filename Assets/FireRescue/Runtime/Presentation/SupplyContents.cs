@@ -7,9 +7,7 @@ namespace FireRescue
     public sealed class SupplyContents : MonoBehaviour
     {
         FluidSource source;
-        Transform fill, surface, bag;
-        Mesh pouch;
-        Font packageFont;
+        Transform fill, surface;
         readonly List<Material> materials = new();
         internal float DisplayedFraction { get; private set; } = -1;
 
@@ -28,7 +26,10 @@ namespace FireRescue
                 case ElementKind.DryPowder:
                     var visual = transform.Find("Visual");
                     if (!visual) return;
-                    BuildStarchBag(visual);
+                    var furniture = transform.root.GetComponentInChildren<FirstLevelFurniture>();
+                    if (!furniture || !furniture.FitStatue(visual)) return;
+                    Part(transform,"Reserve inset",new(0,.122f,-.282f),new(.46f,.17f,.022f),0x594638);
+                    fill = Part(transform,"Powder reserve",Vector3.zero,Vector3.one,0xFFE198);
                     break;
                 case ElementKind.CarbonDioxide:
                     // The imported bottle stands on its local +Z axis. Work in
@@ -41,69 +42,6 @@ namespace FireRescue
                     break;
             }
             Refresh();
-        }
-
-        void BuildStarchBag(Transform visual)
-        {
-            // Reuse the renderer tracked by resource focus, leaving the source and its port intact.
-            var renderer = visual.GetComponentInChildren<MeshRenderer>();
-            bag = renderer.transform;
-            if (bag != visual)
-            {
-                bag.SetParent(visual,false);
-                visual.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
-                visual.localScale = Vector3.one;
-            }
-            bag.SetLocalPositionAndRotation(new(0,.035f,-.19f),Quaternion.Euler(32,0,0));
-            var vertices = new List<Vector3>();
-            var colors = new List<Color32>();
-            var triangles = new List<int>();
-            // A puffed pillow pouch narrows into two flat heat seals.
-            float[] heights = {0,.045f,.07f,.14f,.25f,.34f,.38f,.39f,.62f,.63f,.69f,.76f,.79f,.82f};
-            const int sides = 32;
-            for (int row=0;row<heights.Length;row++)
-            {
-                float y=heights[row];
-                float puff=Mathf.Clamp01(Mathf.Min(y-.045f,.76f-y)*7);
-                for (int i=0;i<sides;i++)
-                {
-                    float angle=i*Mathf.PI*2/sides;
-                    float x=Mathf.Sin(angle), z=-Mathf.Cos(angle);
-                    float depth=y==0 || row==heights.Length-1 ? 0 : .012f+.15f*puff;
-                    vertices.Add(new Vector3(x*(.36f-.035f*puff),y,z*depth));
-                    Color32 tint = y<.07f || y>=.76f ? new Color32(199,42,39,255) :
-                        y>=.39f && y<=.62f ? new Color32(17,113,116,255) :
-                        y<=.34f ? new Color32(213,232,238,255) : new Color32(255,250,231,255);
-                    if (y<=.34f && y>=.14f && Mathf.Abs(x)<(y<.2f?.9f:.52f)) tint=Color.white;
-                    Color shaded=(Color)tint*(.72f+.28f*Mathf.Abs(z));
-                    shaded.a=1;
-                    colors.Add(shaded);
-                    if(row==0) continue;
-                    int a=(row-1)*sides+i, b=(row-1)*sides+(i+1)%sides;
-                    triangles.AddRange(new[]{a,a+sides,b,b,a+sides,b+sides});
-                }
-            }
-            pouch=new Mesh {name="太白粉 · pillow pack"};
-            pouch.SetVertices(vertices);
-            pouch.SetColors(colors);
-            pouch.SetTriangles(triangles,0);
-            pouch.RecalculateNormals();
-            renderer.GetComponent<MeshFilter>().sharedMesh=pouch;
-            var mat=new Material(Shader.Find("Sprites/Default"));
-            materials.Add(mat);
-            renderer.sharedMaterials=new[]{mat};
-            var title=new GameObject("太白粉").AddComponent<TextMesh>();
-            title.transform.SetParent(bag,false);
-            title.transform.localPosition=new(0,.539f,-.169f);
-            packageFont=Font.CreateDynamicFontFromOSFont("Microsoft JhengHei",48);
-            title.font=packageFont;
-            title.fontSize=48;
-            title.characterSize=.049f;
-            title.fontStyle=FontStyle.Bold;
-            title.anchor=TextAnchor.MiddleCenter;
-            title.text="粉";
-            title.GetComponent<MeshRenderer>().sharedMaterial=packageFont.material;
-            title.GetComponent<MeshRenderer>().sortingOrder=1;
         }
 
         Transform Part(Transform parent, string label, Vector3 center, Vector3 size, int rgb, bool round=false)
@@ -129,7 +67,7 @@ namespace FireRescue
         void LateUpdate() => Refresh();
         void Refresh()
         {
-            if (!fill && !bag) return;
+            if (!fill) return;
             float f = Mathf.Clamp01(source.RemainingFraction);
             if (f == DisplayedFraction) return;
             DisplayedFraction = f;
@@ -144,7 +82,8 @@ namespace FireRescue
                     surface.localScale = new(.30f+.17f*f,.007f,.18f+.125f*f);
                     break;
                 case ElementKind.DryPowder:
-                    bag.localScale = new(1,.30f+.70f*f,.15f+.85f*f);
+                    fill.localPosition = new(.20f*(f-1f),.133f,-.298f);
+                    fill.localScale = new(.40f*f,.093f,.014f);
                     break;
                 case ElementKind.CarbonDioxide:
                     float h = .039f*f;
@@ -158,8 +97,6 @@ namespace FireRescue
 
         void OnDestroy()
         {
-            if (pouch) Destroy(pouch);
-            if (packageFont) Destroy(packageFont);
             foreach (var material in materials) if (material) Destroy(material);
         }
     }

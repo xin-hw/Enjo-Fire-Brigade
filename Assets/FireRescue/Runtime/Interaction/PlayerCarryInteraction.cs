@@ -15,6 +15,12 @@ namespace FireRescue
         public CarryItem HeldItem { get; private set; }
         public bool IsCarrying => HeldItem;
         internal FluidSource HeldSupply => HeldItem ? HeldItem.Supply : null;
+        internal void TrackBottle(CarryItem bottle)
+        {
+            if (items!=null && System.Array.IndexOf(items,bottle)>=0) return;
+            System.Array.Resize(ref items,(items?.Length??0)+1);
+            items[items.Length-1]=bottle;
+        }
         internal bool TakeBottle(CarryItem bottle)
         {
             if (!bottle || !bottle.Supply || HeldItem || !isActiveAndEnabled ||

@@ -32,8 +32,36 @@ namespace FireRescue
 
         // Tests can submit commands directly without having Update read a physical keyboard or mouse.
         public bool ReadDevices { get; set; } = true;
+        internal int Slot { get; set; } = -1;
+        Vector3 padAim = Vector3.forward * 3f;
+        bool PadFocus()
+        {
+            for(int i=0;i<LocalPads.Count;i++)
+                if(LocalPads.Player(i).Hold(LocalPads.Focus)) return true;
+            return false;
+        }
+        void ReadPad()
+        {
+            var pad = LocalPads.Player(Slot);
+            if (mission && mission.BookRescue && mission.BookRescue.InIntro && pad.Press(LocalPads.A))
+                mission.BookRescue.SkipOpening();
+            if (!pad.connected || applicationPaused || !Application.isFocused || !mission || !mission.AllowsInput)
+            {
+                StopActions();
+                return;
+            }
+            inputFocused=true;
+            if (pad.Press(LocalPads.B) && TryDropHeld()) return;
+            if (pad.aim.sqrMagnitude > .005f)
+                padAim=ViewRelativeDirection(pad.aim,view.transform).normalized*Mathf.Lerp(.78f,5.6f,pad.aim.magnitude);
+            var screen=view.WorldToScreenPoint(transform.position+padAim);
+            TickScreenPointerCommand(pad.move,screen,pad.Press(LocalPads.A),
+                pad.Press(LocalPads.Axe),pad.Hold(LocalPads.Axe),pad.Press(LocalPads.Spray),pad.Hold(LocalPads.Spray),Time.deltaTime);
+        }
+
+        internal Vector3 PadAimPoint => transform.position + padAim;
         internal bool ResourceFocusHeld => isActiveAndEnabled && inputFocused && !applicationPaused &&
-            (!mission || mission.AllowsInput) && (Input.GetKey(KeyCode.Mouse3) || Input.GetKey(KeyCode.Mouse4));
+            (!mission || mission.AllowsInput) && (Slot>=0 ? PadFocus() : Input.GetKey(KeyCode.Mouse3) || Input.GetKey(KeyCode.Mouse4));
         public FluidSource NearbySource { get; private set; }
         public void SetFluidSources(FluidSource[] outlets) => sources = outlets;
 
@@ -64,6 +92,7 @@ namespace FireRescue
         void Update()
         {
             if (!ReadDevices) return;
+            if (Slot>=0) { ReadPad(); return; }
             if (mission && mission.BookRescue && mission.BookRescue.InIntro && Input.GetKeyDown(KeyCode.Space))
                 mission.BookRescue.SkipOpening();
             if (Input.GetKeyDown(KeyCode.R) && TryRestartRound()) return;

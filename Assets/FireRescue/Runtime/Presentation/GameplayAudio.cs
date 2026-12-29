@@ -16,6 +16,9 @@ namespace FireRescue
         HoseConnection hose;
         SprayEmitter emitter;
         FluidSource previous;
+        HoseConnection[] extraHoses;
+        SprayEmitter[] extraSprays;
+        FluidSource[] extraSources;
         BreakableDoor[] doors;
         int message, burning;
         bool blocked, paused, alternate;
@@ -29,6 +32,15 @@ namespace FireRescue
             hose = connection;
             previous = hose.Source;
             emitter = hose.GetComponent<SprayEmitter>();
+            int extra = Mathf.Max(0,LocalCrew.Players.Length-1);
+            extraHoses = new HoseConnection[extra];
+            extraSprays = new SprayEmitter[extra];
+            extraSources = new FluidSource[extra];
+            for(int i=0;i<extra;i++)
+            {
+                extraHoses[i]=LocalCrew.Players[i+1].GetComponent<HoseConnection>();
+                extraSprays[i]=LocalCrew.Players[i+1].GetComponent<SprayEmitter>();
+            }
             shots = gameObject.AddComponent<AudioSource>();
             shots.playOnAwake = false;
             for (int i = 0; i < clips.Length; i++)
@@ -133,11 +145,25 @@ namespace FireRescue
                 if (active) Play(Sound.Latch, .38f);
             }
             var element = active && emitter && emitter.isActiveAndEnabled ? emitter.SprayingElement : null;
-            Fade(Sound.Jet, element == ElementKind.Water ? .4f : 0);
-            Fade(Sound.Gas, element == ElementKind.CarbonDioxide ? .34f : 0);
-            Fade(Sound.Powder, element == ElementKind.DryPowder ? .28f : 0);
-            // Residual puddles can boil for most of the level. Keep them in the background.
             bool sprayingWater = element == ElementKind.Water;
+            bool gas = element == ElementKind.CarbonDioxide;
+            bool powder = element == ElementKind.DryPowder;
+            bool changed=false;
+            for(int i=0;active && i<extraHoses.Length;i++)
+            {
+                var source=extraHoses[i].Source;
+                changed |= source!=extraSources[i];
+                extraSources[i]=source;
+                var other=extraSprays[i].SprayingElement;
+                sprayingWater |= other==ElementKind.Water;
+                gas |= other==ElementKind.CarbonDioxide;
+                powder |= other==ElementKind.DryPowder;
+            }
+            if(changed) Play(Sound.Latch,.38f);
+            Fade(Sound.Jet, sprayingWater ? .4f : 0);
+            Fade(Sound.Gas, gas ? .34f : 0);
+            Fade(Sound.Powder, powder ? .28f : 0);
+            // Residual puddles can boil for most of the level. Keep them in the background.
             if (active && vapor >= .0045 && Time.time >= nextSteam && Time.time - lastVapor < .16f &&
                 (sprayingWater || Time.time >= nextResidual))
             {

@@ -16,8 +16,14 @@ namespace FireRescue
         GUIStyle message, sender, key, action;
         static readonly string[] Buttons = { "WASD", "左鍵", "右鍵", "E", "Q", "滑鼠側鍵" };
         static readonly string[] Actions = { "移動", "拿斧／劈門", "噴灑", "拿取／接管", "放下物品", "按住找補給" };
-        readonly float[] pressAge = new float[Buttons.Length];
+        float[] pressAge = new float[Buttons.Length];
+        CrewHud crewHud;
+        float resultAge;
+        bool firstPadFrame = true, suppressSkip;
+        FirstLevelPause crewPause;
         const float Bottom = 692, RightColumn = 1057, RowPitch = 34;
+        static readonly string[] PadButtons = { "左搖桿", "LT", "RT", "A", "B", "LB", "右搖桿" };
+        static readonly int[] PadOrder = { 0, 6, 1, 2, 3, 4, 5 };
         public const string RestartHint="按 R 即可重來";
         public bool IsRestartHintVisible=>mission&&mission.CurrentStatus==FirstReviewMission.Status.Failed;
 
@@ -28,6 +34,12 @@ namespace FireRescue
         {
             var camera = Camera.main;
             if (!camera || !mission || !mission.BookRescue) return;
+            if (LocalPads.Count > 0 && LocalCrew.Players.Length == LocalPads.Count)
+            {
+                crewHud = new CrewHud(camera, LocalCrew.Players);
+                crewPause = mission.GetComponent<FirstLevelPause>();
+                pressAge = new float[PadButtons.Length];
+            }
             ThemeMusic.EnsurePlaying();
             gameObject.AddComponent<GameplayAudio>().Bind(mission, hose);
             camera.gameObject.AddComponent<HudGlass>().Bind(this);
@@ -89,13 +101,42 @@ namespace FireRescue
                 GUI.Label(Completion,"第一關完成！",timer);
                 timer.normal.textColor = title;
             }
-            else if(IsRestartHintVisible)
+            else if (CrewResult)
+            {
+                if (Event.current.type == EventType.Repaint) DrawCrewResult();
+            }
+            else if(IsRestartHintVisible && crewHud == null)
             {
                 // Small text only: no clickable button or large restart dialog.
                 ShadowLabel(new Rect(500,305,280,36),"失敗",result);
-                ShadowLabel(new Rect(500,342,280,26),RestartHint,hint);
+                ShadowLabel(new Rect(395,342,490,30),RestartHint,hint);
             }
             GUI.matrix=old;
+        }
+
+        bool CrewResult => crewHud != null && !mission.IsPaused &&
+            (IsRestartHintVisible || mission.CurrentStatus == FirstReviewMission.Status.Won && resultAge >= 1.5f);
+
+        Rect CrewEndBar
+        {
+            get
+            {
+                float t = resultAge - (IsRestartHintVisible ? 0 : 1.5f);
+                return CrewGlass.Center(new Vector2(640, 582 + 16 * Mathf.SmoothStep(1, 0, t/.2f)),
+                    398, 61 + 6*CrewGlass.Pop(t));
+            }
+        }
+
+        void DrawCrewResult()
+        {
+            if (IsRestartHintVisible) ShadowLabel(new Rect(500,306,280,36),"失敗",result);
+            Rect bar = CrewEndBar;
+            HudGlass.Draw(bar, bar.height/2, .75f);
+            float y = bar.center.y;
+            CrewGlass.Key(CrewGlass.Center(new Vector2(492,y), 49, 36), "X", key);
+            GUI.Label(CrewGlass.Center(new Vector2(570,y), 105, 44), "重新開始", action);
+            CrewGlass.Key(CrewGlass.Center(new Vector2(672,y), 74, 36), "BACK", key);
+            GUI.Label(CrewGlass.Center(new Vector2(764,y), 101, 44), "返回選角", action);
         }
 
         void DrawOpening(BookRescueSequence story)
@@ -175,8 +216,32 @@ namespace FireRescue
 
         void LateUpdate()
         {
+            if (crewHud != null && !mission.IsPaused && (IsRestartHintVisible || mission.CurrentStatus == FirstReviewMission.Status.Won))
+                resultAge += CrewGlass.Delta;
             if (!mission || !mission.BookRescue || !input || !input.ReadDevices ||
                 !input.isActiveAndEnabled || !Application.isFocused) return;
+            if (crewHud != null)
+            {
+                if (!mission.AllowsInput) return;
+                bool moved = false, aimed = false;
+                int held = 0;
+                for (int i = 0; i < LocalPads.Count; i++)
+                {
+                    var pad = LocalPads.Player(i);
+                    moved |= pad.move.sqrMagnitude > .01f;
+                    aimed |= pad.aim.sqrMagnitude > .01f;
+                    held |= pad.held;
+                }
+                // A held across the intro skip hasn't taught the pickup action.
+                if (firstPadFrame) suppressSkip = (held & LocalPads.A) != 0;
+                firstPadFrame = false;
+                if ((held & LocalPads.A) == 0) suppressSkip = false;
+                AdvanceHints(CrewGlass.Delta, moved, (held & LocalPads.Axe) != 0,
+                    (held & LocalPads.Spray) != 0, !suppressSkip && (held & LocalPads.A) != 0,
+                    (held & LocalPads.B) != 0, (held & LocalPads.Focus) != 0, aimed);
+                crewHud.Update(HintPanel(false), mission.BookRescue.Line != null);
+                return;
+            }
             bool move = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) ||
                         Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D);
             AdvanceHints(Time.unscaledDeltaTime, move, Input.GetMouseButtonDown(0),
@@ -184,12 +249,12 @@ namespace FireRescue
                 Input.GetKeyDown(KeyCode.Q), input.ResourceFocusHeld);
         }
 
-        internal void AdvanceHints(float dt, bool move, bool axe, bool spray, bool take, bool drop, bool scan)
+        internal void AdvanceHints(float dt, bool move, bool axe, bool spray, bool take, bool drop, bool scan, bool aim = false)
         {
             if (!mission.AllowsInput) return;
             for (int i=0;i<pressAge.Length;i++)
             {
-                bool pressed = i switch { 0=>move, 1=>axe, 2=>spray, 3=>take, 4=>drop, _=>scan };
+                bool pressed = i switch { 0=>move, 1=>axe, 2=>spray, 3=>take, 4=>drop, 5=>scan, _=>aim };
                 if (pressAge[i]>0 || pressed) pressAge[i]=Mathf.Min(.85f,pressAge[i]+dt);
             }
         }
@@ -209,6 +274,7 @@ namespace FireRescue
         static readonly Rect Prompt = new(RightColumn,652,208,40);
         internal string PromptText(BookRescueSequence sequence)
         {
+            if (LocalPads.Count>0) return null;
             if (hose && hose.IsConnected)
             {
                 // Picking up a safe item also disconnects the hose in the same E press.
@@ -220,13 +286,24 @@ namespace FireRescue
         }
         static readonly Rect Warning = new(RightColumn,602,208,40);
         static readonly Rect ElectricalWarning = new(508,24,264,44);
-        bool HasSupplyWarning(BookRescueSequence sequence) => hose && hose.IsConnected &&
+        bool HasSupplyWarning(BookRescueSequence sequence) => LocalPads.Count==0 && hose && hose.IsConnected &&
             !carry.NearbyItem && sequence.ActionPrompt != null;
 
         internal void CollectGlass(HudGlass glass)
         {
             var sequence = mission.BookRescue;
             if (!sequence) return;
+            if (crewPause && mission.IsPaused)
+            {
+                crewPause.CollectCrewGlass(glass);
+                return;
+            }
+            if (CrewResult)
+            {
+                var bar = CrewEndBar;
+                glass.Add(bar, bar.height/2);
+                return;
+            }
             if (sequence.InIntro)
             {
                 if (!mission.IsPaused) glass.Add(SkipRect,SkipRect.height*.5f);
@@ -239,6 +316,7 @@ namespace FireRescue
             if (HasSupplyWarning(sequence)) { glass.Add(Warning,20); panel.y-=50; }
             if (panel.height>0) glass.Add(panel,Mathf.Min(22,panel.height*.5f));
             if (prompt) glass.Add(Prompt,20);
+            crewHud?.CollectGlass(glass);
         }
         void DrawControls(BookRescueSequence sequence)
         {
@@ -261,12 +339,18 @@ namespace FireRescue
                 GUI.Label(Warning,sequence.ActionPrompt,action);
                 panel.y-=50;
             }
-            if (panel.height<=0) return;
+            if (panel.height > 0) DrawHints(panel);
+            crewHud?.Draw(font);
+        }
+
+        void DrawHints(Rect panel)
+        {
             HudGlass.Draw(panel,Mathf.Min(22,panel.height*.5f),.50f);
             float y=panel.y+11;
             Color old=GUI.color;
-            for (int i=0;i<pressAge.Length;i++)
+            for (int row=0;row<pressAge.Length;row++)
             {
+                int i = crewHud == null ? row : PadOrder[row];
                 float age=pressAge[i];
                 float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.34f,.65f,age));
                 if (alpha>0)
@@ -284,9 +368,9 @@ namespace FireRescue
                     GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
                         new Color(1,1,1,.56f*alpha),1,10);
                     GUI.color=old*new Color(1,1,1,alpha);
-                    GUI.Label(cap,Buttons[i],key);
+                    GUI.Label(cap,crewHud != null ? PadButtons[i] : Buttons[i],key);
                     GUI.matrix=matrix;
-                    GUI.Label(new Rect(panel.x+89,y,115,26),Actions[i],action);
+                    GUI.Label(new Rect(panel.x+89,y,115,26),i==6 ? "瞄準" : Actions[i],action);
                     GUI.color=old;
                 }
                 y+=RowPitch*Space(i);

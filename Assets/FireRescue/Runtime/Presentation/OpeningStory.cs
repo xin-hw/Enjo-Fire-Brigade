@@ -61,6 +61,7 @@ namespace FireRescue
         float startTime;
         bool started;
         bool skipped;
+        internal void Skip() => skipped = true;
         public bool Finished => skipped || Time.unscaledTime - startTime >= 29.4f;
 
         OpeningStory(Font font) => this.font = font;

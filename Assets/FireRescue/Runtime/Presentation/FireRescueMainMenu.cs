@@ -46,9 +46,13 @@ namespace FireRescue
             new(975, 231, 398, 617), new(1403, 231, 398, 617)
         };
         // Columns on Crew.png map to the existing model / PlayerPrefs IDs.
-        static readonly int[] SkinOrder = { 1, 0, 3, 2 };
+        internal static readonly int[] SkinOrder = { 1, 0, 3, 2 };
         const float CardRadius = 62;
         readonly float[] emphasis = new float[4];
+        readonly CrewSelection teamSelection = new CrewSelection();
+        bool showingTeam, teamLobby, controllerPresent;
+        bool TeamScreen => choosingSkin && (teamLobby || LocalPads.Count > 0);
+        static readonly Rect JoinHint = new Rect(400, 906, 221, 74);
         readonly Vector4[] cardRects = new Vector4[6];
         readonly Vector4[] cardStyles = new Vector4[6];
         readonly Vector4[] cardLights = new Vector4[6];
@@ -109,6 +113,8 @@ namespace FireRescue
 
         void Awake()
         {
+            teamLobby = returnToSelection && LocalPads.Count > 0;
+            LocalPads.Reset();
             font = Font.CreateDynamicFontFromOSFont("Microsoft JhengHei", 32);
             volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
             if (!FindAnyObjectByType<AudioListener>()) gameObject.AddComponent<AudioListener>();
@@ -139,6 +145,7 @@ namespace FireRescue
         {
             story?.Release();
             titleMotion?.Dispose();
+            teamSelection.Release();
             if (font)
                 Destroy(font);
             if (glass)
@@ -157,8 +164,58 @@ namespace FireRescue
                 pressedIndex = -1;
         }
 
+        void PollControllers()
+        {
+            if (starting || pendingIndex >= 0 || !Application.isFocused) return;
+            bool launch = false;
+            controllerPresent = false;
+            for (int i=0;i<4;i++)
+            {
+                var pad = LocalPads.Get(i);
+                controllerPresent |= pad.connected;
+                if (story != null)
+                {
+                    if (pad.Press(LocalPads.A|LocalPads.Start)) story.Skip();
+                    continue;
+                }
+                if (choosingSkin)
+                {
+                    if (LocalPads.Count==0 && pad.Press(LocalPads.B)) { ShowSkinSelection(false); return; }
+                    LocalPads.Select(i,pad);
+                    launch |= pad.Press(LocalPads.Start);
+                    continue;
+                }
+                if (pad.Press(LocalPads.Up|LocalPads.Down))
+                {
+                    selection=(selection+(pad.Press(LocalPads.Up)?2:1))%3;
+                    keyboardFocus=true;
+                }
+                if (settingsOpen && pad.Press(LocalPads.B)) { ShowSettings(false); return; }
+                if (settingsOpen && selection==0 && pad.Press(LocalPads.Left|LocalPads.Right))
+                    SetVolume(volume+(pad.Press(LocalPads.Left)?-.05f:.05f));
+                if (!pad.Press(LocalPads.A|LocalPads.Start)) continue;
+                if (!settingsOpen && selection==0)
+                {
+                    ShowSkinSelection(true);
+                    teamLobby = true;
+                    LocalPads.Join(i);
+                    for(int other=i+1;other<4;other++) if(LocalPads.Get(other).Press(LocalPads.A)) LocalPads.Join(other);
+                }
+                else Activate(selection);
+                return;
+            }
+            if (!controllerPresent && LocalPads.Count == 0) teamLobby = false;
+            if (choosingSkin && LocalPads.Count>0)
+            {
+                teamLobby = true;
+                chosenSkin=LocalPads.Card(0);
+                if (launch && LocalPads.CanStart) QueueAction(SkinPlay);
+            }
+        }
+
         void Update()
         {
+            PollControllers();
             if (story != null)
             {
                 story.UpdateAudio();
@@ -170,7 +227,7 @@ namespace FireRescue
                 }
                 return;
             }
-            float now = Time.unscaledTime;
+            float now = TeamScreen ? CrewGlass.Now : Time.unscaledTime;
             if (keyReleaseTime > 0 && now >= keyReleaseTime)
             {
                 pressedIndex = -1;
@@ -257,7 +314,12 @@ namespace FireRescue
 
         void DrawSkinSelection()
         {
-            DrawPillText(new Rect(600, 102, 720, 98), "選擇消防員", selectionHeading);
+            if (TeamScreen)
+            {
+                teamSelection.Draw(font, crew, skinPreviews, starting || pendingIndex == SkinPlay);
+                return;
+            }
+            DrawPillText(new Rect(400, 102, 1120, 98), "選擇消防員", selectionHeading);
             for (int i = 0; i < SkinOrder.Length; i++)
             {
                 Rect card = SkinCards[i];
@@ -280,6 +342,12 @@ namespace FireRescue
                     GUI.DrawTexture(portrait, skinPreviews[SkinOrder[i]], ScaleMode.ScaleToFit);
                 if (selected)
                     Fill(new Rect(card.center.x - 34, card.yMax - 37, 68, 9), new Color32(143,69,27,255), 5);
+            }
+            if (controllerPresent && Event.current.type == EventType.Repaint)
+            {
+                HudGlass.Draw(JoinHint, 37, .65f);
+                CrewGlass.Key(new Rect(JoinHint.x + 13, JoinHint.y + 11, 55, 52), "A", centeredAction);
+                GUI.Label(new Rect(JoinHint.x + 66, JoinHint.y, 134, 74), "加入", centeredAction);
             }
             Pill(SkinPills[SkinPrevious], "‹", SkinPrevious, centered: true);
             Pill(SkinPills[SkinNext], "›", SkinNext, centered: true);
@@ -339,11 +407,27 @@ namespace FireRescue
         void PaintGlass()
         {
             int lensCount = 0;
+            bool team = TeamScreen;
+            if (team != showingTeam)
+            {
+                showingTeam = team;
+                teamSelection.Reset();
+                glassDirty = true;
+            }
+            if (team)
+            {
+                teamSelection.Step();
+                Rect header = teamSelection.Header, dock = teamSelection.Dock;
+                WriteLens(lensCount++, header, header.height/2, false, teamSelection.HeaderPulse, false, header.center);
+                WriteLens(lensCount++, dock, dock.height/2, false, teamSelection.DockPulse, false, dock.center);
+            }
+            if (choosingSkin && !team && controllerPresent)
+                WriteLens(lensCount++, JoinHint, 37, false, 0, false, JoinHint.center);
             if (settingsOpen)
                 WriteLens(lensCount++, SettingsPanel, 38, true, 0, false, SettingsPanel.center);
 
             Rect[] layout = settingsOpen ? SettingsPills : choosingSkin ? SkinPills : HomePills;
-            for (int i = settingsOpen ? 1 : 0; i < layout.Length; ++i)
+            for (int i = settingsOpen ? 1 : 0; !team && i < layout.Length; ++i)
             {
                 Rect rest = layout[i];
                 bool focused = keyboardFocus ? selection == i : rest.Contains(pointer);
@@ -364,7 +448,17 @@ namespace FireRescue
                 bool changed = !cardBackdrop.IsCreated();
                 for (int i = 0; i < SkinCards.Length; i++)
                 {
+                    if (team)
+                    {
+                        teamSelection.Lens(i, out var rect, out var style, out var light);
+                        changed |= cardRects[i] != rect || cardStyles[i] != style || cardLights[i] != light;
+                        cardRects[i] = rect;
+                        cardStyles[i] = style;
+                        cardLights[i] = light;
+                        continue;
+                    }
                     Rect card = SkinCards[i];
+                    changed |= cardRects[i].x != card.center.x;
                     float target = chosenSkin == i ? 1 : card.Contains(pointer) ? .42f : 0;
                     float next = Mathf.MoveTowards(emphasis[i], target, 6 * Time.unscaledDeltaTime);
                     changed |= next != emphasis[i];
@@ -435,7 +529,9 @@ namespace FireRescue
             style.normal.textColor=exit ? Color.white : HudGlass.Ink;
             style.hover.textColor=style.active.textColor=style.normal.textColor;
             GUI.Label(rect,title,style);
-            if (arrow)
+            if (arrow && controllerPresent && Event.current.type == EventType.Repaint)
+                CrewGlass.Key(new Rect(rect.xMax - 70, rect.center.y - 24, 50, 48), "A", centeredAction);
+            else if (arrow)
                 GUI.Label(new Rect(rect.xMax - 62, rect.y, 45, rect.height), "→", label);
         }
 
@@ -455,7 +551,7 @@ namespace FireRescue
         void QueueAction(int index)
         {
             pendingIndex = index;
-            actionTime = Time.unscaledTime + ReleaseLeadTime;
+            actionTime = (TeamScreen ? CrewGlass.Now : Time.unscaledTime) + ReleaseLeadTime;
         }
 
         sealed class DropMotion
@@ -514,6 +610,7 @@ namespace FireRescue
             if (input.type != EventType.KeyDown || starting || pendingIndex >= 0)
                 return;
 
+            if (TeamScreen && input.keyCode != KeyCode.Escape) return;
             switch (input.keyCode)
             {
                 case KeyCode.LeftArrow when choosingSkin:
@@ -566,7 +663,8 @@ namespace FireRescue
                     ShowSkinSelection(false);
                 else if (index == SkinPlay)
                 {
-                    FirefighterSkin.Save(SkinOrder[chosenSkin]);
+                    if (TeamScreen && !LocalPads.CanStart) return;
+                    if (LocalPads.Count==0) FirefighterSkin.Save(SkinOrder[chosenSkin]);
                     starting = true;
                     SceneManager.LoadSceneAsync(FirstLevel);
                 }
@@ -600,6 +698,11 @@ namespace FireRescue
 
         void ShowSkinSelection(bool open)
         {
+            if (!open)
+            {
+                teamLobby = false;
+                LocalPads.Reset();
+            }
             choosingSkin = open;
             if (open)
             {

@@ -48,7 +48,8 @@ namespace FireRescue
 
         void Awake()
         {
-            int index = SavedIndex;
+            var owner = GetComponentInParent<LocalPlayerInput>();
+            int index = owner && owner.Slot >= 0 ? FireRescueMainMenu.SkinOrder[LocalPads.Card(owner.Slot)] : SavedIndex;
             if (models == null || index >= models.Length || !models[index])
                 return;
             var input = GetComponentInParent<LocalPlayerInput>();

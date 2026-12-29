@@ -39,6 +39,7 @@ namespace FireRescue
             hose = input.GetComponent<HoseConnection>();
             outlines = GetComponent<WorldOutlineView>();
             outlines.AddOpaque(input.transform);
+            foreach(var other in LocalCrew.Players) if(other && other!=input) outlines.AddOpaque(other.transform);
             if (resident) outlines.AddOpaque(resident);
             foreach (var source in sources)
                 if (source) outlines.AddOpaque(source.transform, source);

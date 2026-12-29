@@ -76,7 +76,7 @@ namespace FireRescue
             ButtonFace(rect,rect.height*.5f,hover?1:0,hover && Input.GetMouseButton(0)?1:0);
             Rect cap=new(rect.x+rect.height*.16f,rect.y+rect.height*.16f,rect.width*.53f,rect.height*.68f);
             Draw(cap,cap.height*.32f,.68f);
-            GUI.Label(cap,"空白鍵",style);
+            GUI.Label(cap, LocalPads.Count > 0 ? "A" : "空白鍵", style);
             GUI.Label(new Rect(cap.xMax,rect.y,rect.xMax-cap.xMax-rect.height*.10f,rect.height),"跳過",style);
             return GUI.Button(rect,GUIContent.none,GUIStyle.none);
         }
