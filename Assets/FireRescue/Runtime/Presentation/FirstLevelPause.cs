@@ -16,7 +16,8 @@ namespace FireRescue
         float focusAmount;
         float openedAt;
         GUIStyle padTitle, padKey, padText;
-        static readonly Rect PadPanel = new Rect(437, 165, 406, 390);
+        readonly FireGuide guide = new();
+        static readonly Rect PadPanel = new Rect(437, 130, 406, 460);
         static Rect SettingsRect
         {
             get
@@ -37,6 +38,23 @@ namespace FireRescue
 
         void Update()
         {
+            if (guide.IsOpen)
+            {
+                guide.PollClose(true);
+                return;
+            }
+            bool keyboard = (LocalPads.Count == 0 || LocalPads.HasKeyboard) && Application.isFocused;
+            if (mission.IsPaused && ((keyboard && Input.GetKeyDown(KeyCode.Tab)) || LocalPads.Any(LocalPads.Y)))
+            {
+                guide.Open();
+                return;
+            }
+            if (mission.IsPaused && keyboard && Input.GetKeyDown(KeyCode.R))
+            {
+                Resume();
+                mission.RestartRound();
+                return;
+            }
             // Handle the press before LocalPlayerInput can swing the axe.
             Vector2 pointer = Input.mousePosition;
             pointer.y = Screen.height - pointer.y;
@@ -45,10 +63,20 @@ namespace FireRescue
             bool clicked = over && Input.GetMouseButtonDown(0);
             if (LocalPads.Count>0)
             {
-                if (mission.IsPaused || !mission.AllowsInput && !mission.BookRescue.InIntro)
+                bool menu = mission.IsPaused || (!mission.AllowsInput && !mission.BookRescue.InIntro);
+                bool result = mission.CurrentStatus == FirstReviewMission.Status.Failed ||
+                    mission.CurrentStatus == FirstReviewMission.Status.Won;
+                if ((result && keyboard && Input.GetKeyDown(KeyCode.R)) || (menu && LocalPads.Any(LocalPads.X)))
                 {
-                    if(LocalPads.Any(LocalPads.X)) { Resume(); mission.RestartRound(); return; }
-                    if(canReturn && LocalPads.Any(LocalPads.Back)) { Resume(); FireRescueMainMenu.LoadSelection(); return; }
+                    Resume();
+                    mission.RestartRound();
+                    return;
+                }
+                if (menu && canReturn && (LocalPads.Any(LocalPads.Back) || (keyboard && Input.GetKeyDown(KeyCode.Backspace))))
+                {
+                    Resume();
+                    FireRescueMainMenu.LoadSelection();
+                    return;
                 }
                 if (LocalPads.Any(LocalPads.Start)) clicked=true;
                 if (mission.CurrentStatus == FirstReviewMission.Status.Active && Application.isFocused)
@@ -86,6 +114,7 @@ namespace FireRescue
         void OnDisable() => Resume();
         void OnDestroy()
         {
+            guide.Release();
             Destroy(settingsIcon);
             Destroy(crew);
             if (font)
@@ -114,6 +143,12 @@ namespace FireRescue
                 CreateStyles();
             }
 
+            if (guide.IsOpen)
+            {
+                guide.Draw(font, LocalPads.Count > 0);
+                GUI.depth = oldDepth;
+                return;
+            }
             if (LocalPads.Count > 0)
             {
                 DrawCrewPause();
@@ -126,33 +161,35 @@ namespace FireRescue
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             Vector3 offset = new((Screen.width - 1280 * scale) * .5f, (Screen.height - 720 * scale) * .5f);
             GUI.matrix = Matrix4x4.TRS(offset, Quaternion.identity, new Vector3(scale, scale, 1));
-            Draw(new Rect(440, 199, 400, 336), new Color(0, 0, 0, .14f), 30);
-            Draw(new Rect(440, 192, 400, 336), Color.white, 30);
+            Draw(new Rect(440, 165, 400, 405), new Color(0, 0, 0, .14f), 30);
+            Draw(new Rect(440, 158, 400, 405), Color.white, 30);
             if (crew && Event.current.type == EventType.Repaint)
             {
                 Color original = GUI.color;
 
-                for (int row = 0; row < 5; row++)
+                for (int row = 0; row < 6; row++)
                 for (int col = 0; col < 5; col++)
                 {
                     if (col == 2)
                         continue;
                     GUI.color = new Color(1, 1, 1, col == 0 || col == 4 ? .24f : .12f);
                     int face = (col + row * 3) % 4;
-                    var tile = new Rect(451 + col * 75 + row % 2 * 14, 207 + row * 65, 63, 36);
+                    var tile = new Rect(451 + col * 75 + row % 2 * 14, 173 + row * 65, 63, 36);
                     GUI.DrawTextureWithTexCoords(tile, crew, new Rect(face * .25f, .475f, .25f, .45f));
                 }
                 GUI.color = original;
             }
-            GUI.Label(new Rect(440, 216, 400, 55), "設定", title);
-            if (Button(new Rect(492, 292, 296, 55), "返回"))
+            GUI.Label(new Rect(440, 178, 400, 55), "設定", title);
+            if (Button(new Rect(492, 250, 296, 55), "繼續遊戲", "Esc"))
                 Resume();
-            else if (Button(new Rect(492, 361, 296, 55), "重新開始"))
+            else if (Button(new Rect(492, 319, 296, 55), "收藏冊", "Tab"))
+                guide.Open();
+            else if (Button(new Rect(492, 388, 296, 55), "重新開始", "R"))
             {
                 Resume();
                 mission.RestartRound();
             }
-            else if (canReturn && Button(new Rect(492, 430, 296, 55), "退出"))
+            else if (canReturn && Button(new Rect(492, 457, 296, 55), "返回選角"))
             {
                 Resume();
                 FireRescueMainMenu.LoadSelection();
@@ -198,7 +235,7 @@ namespace FireRescue
                 if (!online) { last = i; missing++; }
                 if (Event.current.type != EventType.Repaint) continue;
                 float x = 640 + 72 * (i - (LocalPads.Count-1)*.5f);
-                float y = 225 - 4 * CrewGlass.Pop(age - .035f*i);
+                float y = 190 - 4 * CrewGlass.Pop(age - .035f*i);
                 Color color = LocalPads.Colors[i];
                 color.a = online ? .52f : .18f;
                 var icon = new Rect(x-31, y-31, 62, 62);
@@ -223,15 +260,18 @@ namespace FireRescue
             }
             string caption = missing == 0 ? "遊戲暫停" :
                 missing == 1 ? "請接回 " + CrewGlass.Ids[last] + " 手把" : "請接回手把";
-            GUI.Label(new Rect(PadPanel.x, 263, PadPanel.width, 44), caption, padTitle);
-            if (CrewButton(0, "START", "繼續遊戲", missing == 0))
+            GUI.Label(new Rect(PadPanel.x, 228, PadPanel.width, 44), caption, padTitle);
+            bool mixed = LocalPads.HasKeyboard;
+            if (CrewButton(0, mixed ? "Esc / START" : "START", "繼續遊戲", missing == 0))
                 Resume();
-            else if (CrewButton(1, "X", "重新開始", true))
+            else if (CrewButton(1, mixed ? "Tab / Y" : "Y", "收藏冊", true))
+                guide.Open();
+            else if (CrewButton(2, mixed ? "R / X" : "X", "重新開始", true))
             {
                 Resume();
                 mission.RestartRound();
             }
-            else if (canReturn && CrewButton(2, "BACK", "返回選角", true))
+            else if (canReturn && CrewButton(3, mixed ? "退格 / BACK" : "BACK", "返回選角", true))
             {
                 Resume();
                 FireRescueMainMenu.LoadSelection();
@@ -241,15 +281,16 @@ namespace FireRescue
 
         bool CrewButton(int index, string button, string text, bool enabled)
         {
-            var rect = new Rect(480, 322+index*69, 320, 57);
+            var rect = new Rect(480, 287+index*69, 320, 57);
             bool hover = enabled && rect.Contains(Event.current.mousePosition);
             float press = hover && Input.GetMouseButton(0) ? 1 : 0;
             var ink = GUI.color;
             if (!enabled) GUI.color = ink*CrewGlass.White(.46f);
             HudGlass.ButtonFace(rect, rect.height/2, hover?1:0, press);
+            float cap = LocalPads.HasKeyboard ? 123 : 88;
             if (Event.current.type == EventType.Repaint)
-                CrewGlass.Key(new Rect(rect.x+14, rect.y+10, 88, 37), button, padKey, -press);
-            GUI.Label(new Rect(rect.x+105, rect.y, 176, rect.height), text, padText);
+                CrewGlass.Key(new Rect(rect.x+14, rect.y+10, cap, 37), button, padKey, -press);
+            GUI.Label(new Rect(rect.x+17+cap, rect.y, 264-cap, rect.height), text, padText);
             GUI.color = ink;
             return enabled && GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
@@ -265,12 +306,17 @@ namespace FireRescue
             action = new GUIStyle(title) { fontSize = 23 };
         }
 
-        bool Button(Rect rect, string text)
+        bool Button(Rect rect, string text, string shortcut = null)
         {
             bool hover = rect.Contains(Event.current.mousePosition);
-            bool exit=text=="退出";
+            bool exit=text=="返回選角";
             HudGlass.ButtonFace(rect,27.5f,hover?1:0,hover && Input.GetMouseButton(0)?1:0,exit);
             action.normal.textColor=exit ? Color.white : HudGlass.Ink;
+            if (shortcut != null)
+            {
+                padKey ??= CrewGlass.Type(font, 17);
+                CrewGlass.Key(new Rect(rect.x+14, rect.y+9, 66, 37), shortcut, padKey);
+            }
             GUI.Label(rect, text, action);
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }

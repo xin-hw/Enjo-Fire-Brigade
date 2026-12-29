@@ -149,12 +149,12 @@ namespace FireRescue
                 if (hands.NearbyItem == book && CanTakeBook) return "E　拿書";
                 if (hands.HeldSupply)
                 {
-                    if (BookBlocked && soda.RemainingAmount <= 0) return "汽水用完　R 重來";
+                    if (BookBlocked && soda.RemainingAmount <= 0) return "汽水用完，暫停後重來";
                     return "Q　放下汽水";
                 }
                 if (HoldingBook) return hands.NearbyItem && hands.NearbyItem.Supply ? "E　換回汽水" : "Q　放下書";
                 if (hands.NearbyItem && hands.NearbyItem.Supply) return "E　拿汽水";
-                if (manFire.IsBurning && powder.RemainingAmount <= 0) return "太白粉用完　R 重來";
+                if (manFire.IsBurning && powder.RemainingAmount <= 0) return "太白粉用完，暫停後重來";
                 return null;
             }
         }

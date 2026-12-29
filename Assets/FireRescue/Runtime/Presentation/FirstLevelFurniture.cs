@@ -18,7 +18,8 @@ namespace FireRescue
             const string house = "User House 1027/";
             MoveFrontDoor(level.Find(house + "wall"), level.Find(house + "door.001"));
             Replace("Bed", team + "DoubleBed 1208", 90);
-            Replace("Desk", team + "ComputerDesk 1208");
+            // Face the two drawer banks toward the chair, leaving the other desk props in place.
+            Replace("Desk", team + "ComputerDesk 1208", 180);
             Replace("Keyboard", team + "Keyboard 1208");
             Replace("Computer", house + "Computer placeholder/Computer 1208", 180);
             Replace("Book", house + "Requested book/Visual", 90);

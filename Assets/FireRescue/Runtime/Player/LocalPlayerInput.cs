@@ -34,16 +34,22 @@ namespace FireRescue
         public bool ReadDevices { get; set; } = true;
         internal int Slot { get; set; } = -1;
         Vector3 padAim = Vector3.forward * 3f;
-        bool PadFocus()
+        internal static Vector2 KeyboardMove => new Vector2(
+            (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0),
+            (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
+        internal static bool KeyboardScan => Input.GetKey(KeyCode.R);
+
+        static bool ScanHeld()
         {
-            for(int i=0;i<LocalPads.Count;i++)
-                if(LocalPads.Player(i).Hold(LocalPads.Focus)) return true;
+            if ((LocalPads.Count == 0 || LocalPads.HasKeyboard) && KeyboardScan) return true;
+            for (int i = 0; i < LocalPads.Count; i++)
+                if (LocalPads.Player(i).Hold(LocalPads.Focus)) return true;
             return false;
         }
         void ReadPad()
         {
             var pad = LocalPads.Player(Slot);
-            if (mission && mission.BookRescue && mission.BookRescue.InIntro && pad.Press(LocalPads.A))
+            if (mission && !mission.IsPaused && mission.BookRescue && mission.BookRescue.InIntro && pad.Press(LocalPads.A))
                 mission.BookRescue.SkipOpening();
             if (!pad.connected || applicationPaused || !Application.isFocused || !mission || !mission.AllowsInput)
             {
@@ -61,7 +67,7 @@ namespace FireRescue
 
         internal Vector3 PadAimPoint => transform.position + padAim;
         internal bool ResourceFocusHeld => isActiveAndEnabled && inputFocused && !applicationPaused &&
-            (!mission || mission.AllowsInput) && (Slot>=0 ? PadFocus() : Input.GetKey(KeyCode.Mouse3) || Input.GetKey(KeyCode.Mouse4));
+            (!mission || mission.AllowsInput) && ScanHeld();
         public FluidSource NearbySource { get; private set; }
         public void SetFluidSources(FluidSource[] outlets) => sources = outlets;
 
@@ -82,7 +88,7 @@ namespace FireRescue
             tools = value;
         }
 
-        // Shared by the R device edge and automated restart validation, in every round state.
+        // Restart from the result screen. R during a live mission only highlights supplies.
         public bool TryRestartRound()
         {
             if (!isActiveAndEnabled || !mission || mission.IsPaused) return false;
@@ -92,10 +98,13 @@ namespace FireRescue
         void Update()
         {
             if (!ReadDevices) return;
-            if (Slot>=0) { ReadPad(); return; }
+            if (Slot >= 0 && !LocalPads.IsKeyboard(Slot)) { ReadPad(); return; }
+            if (applicationPaused || (mission && mission.IsPaused)) { StopActions(); return; }
             if (mission && mission.BookRescue && mission.BookRescue.InIntro && Input.GetKeyDown(KeyCode.Space))
                 mission.BookRescue.SkipOpening();
-            if (Input.GetKeyDown(KeyCode.R) && TryRestartRound()) return;
+            if (Slot < 0 && mission && (mission.CurrentStatus == FirstReviewMission.Status.Failed ||
+                mission.CurrentStatus == FirstReviewMission.Status.Won) &&
+                Input.GetKeyDown(KeyCode.R) && TryRestartRound()) return;
             if (mission && !mission.AllowsInput) { StopActions(); return; }
             if (!Application.isFocused)
             {
@@ -106,8 +115,7 @@ namespace FireRescue
             inputFocused = true;
             if (Input.GetKeyDown(KeyCode.Q) && TryDropHeld()) return;
             if(carry)carry.RefreshNearby();
-            Vector2 input = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0),
-                (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
+            Vector2 input = KeyboardMove;
             if (tools)
                 TickScreenPointerCommand(input,Input.mousePosition,Input.GetKeyDown(KeyCode.E),
                     Input.GetMouseButtonDown(0),Input.GetMouseButton(0),

@@ -28,8 +28,9 @@ namespace FireRescue
         static readonly Color LabelOutline = new(0.09f, 0.09f, 0.09f, .9f);
         static readonly Color SliderInk = new Color32(63, 63, 63, 255);
         static readonly Vector2[] TextOutlineOffsets = { new(-1, 0), new(1, 0), new(0, -1), new(0, 1) };
-        static readonly string[] MenuItems = { "開始遊玩", "設定", "離開遊戲" };
-        static readonly Rect[] HomePills = { new(75, 470, 320, 72), new(75, 559, 320, 72), new(75, 648, 320, 72) };
+        static readonly string[] MenuItems = { "開始遊玩", "收藏冊", "設定", "離開遊戲" };
+        readonly FireGuide guide = new();
+        static readonly Rect[] HomePills = { new(75, 470, 320, 72), new(75, 559, 320, 72), new(75, 648, 320, 72), new(75, 737, 320, 72) };
         static readonly Rect[] SettingsPills = { default, new(107, 609, 344, 59), new(107, 703, 344, 67) };
         static readonly Rect[] SkinPills =
         {
@@ -51,8 +52,9 @@ namespace FireRescue
         readonly float[] emphasis = new float[4];
         readonly CrewSelection teamSelection = new CrewSelection();
         bool showingTeam, teamLobby, controllerPresent;
+        int lobbyInputFrame = -1;
         bool TeamScreen => choosingSkin && (teamLobby || LocalPads.Count > 0);
-        static readonly Rect JoinHint = new Rect(400, 906, 221, 74);
+        static readonly Rect JoinHint = new Rect(366, 906, 298, 74);
         readonly Vector4[] cardRects = new Vector4[6];
         readonly Vector4[] cardStyles = new Vector4[6];
         readonly Vector4[] cardLights = new Vector4[6];
@@ -146,6 +148,7 @@ namespace FireRescue
             story?.Release();
             titleMotion?.Dispose();
             teamSelection.Release();
+            guide.Release();
             if (font)
                 Destroy(font);
             if (glass)
@@ -168,6 +171,19 @@ namespace FireRescue
         {
             if (starting || pendingIndex >= 0 || !Application.isFocused) return;
             bool launch = false;
+            if (TeamScreen)
+            {
+                // Use key edges once per frame, not IMGUI key-repeat events.
+                lobbyInputFrame = Time.frameCount;
+                var keys = LocalPads.KeyboardMenu();
+                if (keys.Press(LocalPads.B) && !LocalPads.HasKeyboard)
+                {
+                    ShowSkinSelection(false);
+                    return;
+                }
+                LocalPads.Select(LocalPads.Keyboard, keys);
+                launch = keys.Press(LocalPads.Start);
+            }
             controllerPresent = false;
             for (int i=0;i<4;i++)
             {
@@ -181,13 +197,18 @@ namespace FireRescue
                 if (choosingSkin)
                 {
                     if (LocalPads.Count==0 && pad.Press(LocalPads.B)) { ShowSkinSelection(false); return; }
+                    // A pad joining the solo picker must keep the existing mouse
+                    // choice. Starting from a pad opens a pad-only lobby instead.
+                    if (!TeamScreen && pad.Press(LocalPads.A))
+                        LocalPads.Join(LocalPads.Keyboard, chosenSkin);
                     LocalPads.Select(i,pad);
                     launch |= pad.Press(LocalPads.Start);
                     continue;
                 }
                 if (pad.Press(LocalPads.Up|LocalPads.Down))
                 {
-                    selection=(selection+(pad.Press(LocalPads.Up)?2:1))%3;
+                    int items = settingsOpen ? SettingsPills.Length : MenuItems.Length;
+                    selection = (selection + (pad.Press(LocalPads.Up) ? items-1 : 1)) % items;
                     keyboardFocus=true;
                 }
                 if (settingsOpen && pad.Press(LocalPads.B)) { ShowSettings(false); return; }
@@ -204,7 +225,15 @@ namespace FireRescue
                 else Activate(selection);
                 return;
             }
-            if (!controllerPresent && LocalPads.Count == 0) teamLobby = false;
+            if (!controllerPresent)
+            {
+                if (LocalPads.Count == 1 && LocalPads.IsKeyboard(0))
+                {
+                    chosenSkin = LocalPads.Card(0);
+                    LocalPads.Reset();
+                }
+                if (LocalPads.Count == 0) teamLobby = false;
+            }
             if (choosingSkin && LocalPads.Count>0)
             {
                 teamLobby = true;
@@ -215,6 +244,13 @@ namespace FireRescue
 
         void Update()
         {
+            if (guide.IsOpen)
+            {
+                // Closing the book must not send the same key to the title menu.
+                guide.PollClose(false);
+                lobbyInputFrame = Time.frameCount;
+                return;
+            }
             PollControllers();
             if (story != null)
             {
@@ -263,13 +299,19 @@ namespace FireRescue
             pointer = input.mousePosition;
             if (input.type == EventType.MouseUp && input.button == 0)
                 pressedIndex = -1;
-            HandleKeyboard(input);
+            if (!guide.IsOpen) HandleKeyboard(input);
             if (input.type == EventType.Repaint)
             {
                 PaintGlass();
                 var artwork = composition ? (Texture)composition : CurrentArtwork;
                 if (artwork)
                     GUI.DrawTexture(Composition, artwork, ScaleMode.StretchToFill);
+            }
+            if (guide.IsOpen)
+            {
+                GUI.matrix = previous;
+                guide.Draw(font, controllerPresent);
+                return;
             }
             if (settingsOpen)
                 DrawSettings();
@@ -307,7 +349,7 @@ namespace FireRescue
         void DrawHome()
         {
             for (int index = 0; index < MenuItems.Length; index++)
-                Pill(HomePills[index], MenuItems[index], index, arrow: index == 0);
+                Pill(HomePills[index], MenuItems[index], index, arrow: index == (keyboardFocus ? selection : 0));
         }
 
         Texture CurrentArtwork => choosingSkin ? (garage ? garage : selectionArt ? selectionArt : titleArt) : AnimatedTitle;
@@ -316,6 +358,12 @@ namespace FireRescue
         {
             if (TeamScreen)
             {
+                var input = Event.current;
+                if (!starting && pendingIndex < 0 && input.type == EventType.MouseDown && input.button == 0)
+                {
+                    if (teamSelection.Click(input.mousePosition)) QueueAction(SkinPlay);
+                    input.Use();
+                }
                 teamSelection.Draw(font, crew, skinPreviews, starting || pendingIndex == SkinPlay);
                 return;
             }
@@ -347,7 +395,7 @@ namespace FireRescue
             {
                 HudGlass.Draw(JoinHint, 37, .65f);
                 CrewGlass.Key(new Rect(JoinHint.x + 13, JoinHint.y + 11, 55, 52), "A", centeredAction);
-                GUI.Label(new Rect(JoinHint.x + 66, JoinHint.y, 134, 74), "加入", centeredAction);
+                GUI.Label(new Rect(JoinHint.x + 66, JoinHint.y, 219, 74), "手把加入", centeredAction);
             }
             Pill(SkinPills[SkinPrevious], "‹", SkinPrevious, centered: true);
             Pill(SkinPills[SkinNext], "›", SkinNext, centered: true);
@@ -523,16 +571,23 @@ namespace FireRescue
             if (input.type != EventType.Repaint)
                 return;
             Rect rect = animatedPills[index];
-            bool exit=!choosingSkin && !settingsOpen && index==2;
+            bool exit=!choosingSkin && !settingsOpen && index==MenuItems.Length-1;
             HudGlass.ButtonFace(rect,rect.height*.5f,drops[index].Focus,drops[index].Expansion,exit);
             var style=centered ? centeredAction : action;
             style.normal.textColor=exit ? Color.white : HudGlass.Ink;
             style.hover.textColor=style.active.textColor=style.normal.textColor;
             GUI.Label(rect,title,style);
-            if (arrow && controllerPresent && Event.current.type == EventType.Repaint)
+            if (arrow && controllerPresent)
+            {
+                centeredAction.normal.textColor = HudGlass.Ink;
                 CrewGlass.Key(new Rect(rect.xMax - 70, rect.center.y - 24, 50, 48), "A", centeredAction);
+            }
             else if (arrow)
+            {
+                label.normal.textColor = exit ? Color.white : HudGlass.Ink;
                 GUI.Label(new Rect(rect.xMax - 62, rect.y, 45, rect.height), "→", label);
+                label.normal.textColor = Ink;
+            }
         }
 
         void DrawPillText(Rect rect, string title, GUIStyle style)
@@ -610,7 +665,7 @@ namespace FireRescue
             if (input.type != EventType.KeyDown || starting || pendingIndex >= 0)
                 return;
 
-            if (TeamScreen && input.keyCode != KeyCode.Escape) return;
+            if (TeamScreen || lobbyInputFrame == Time.frameCount) return;
             switch (input.keyCode)
             {
                 case KeyCode.LeftArrow when choosingSkin:
@@ -623,7 +678,7 @@ namespace FireRescue
                 case KeyCode.DownArrow:
                 case KeyCode.UpArrow:
                     bool backwards = input.keyCode == KeyCode.UpArrow || input.shift;
-                    int count = choosingSkin ? SkinPills.Length : 3;
+                    int count = choosingSkin ? SkinPills.Length : settingsOpen ? SettingsPills.Length : MenuItems.Length;
                     selection = keyboardFocus ? (selection + (backwards ? count - 1 : 1)) % count : backwards ? count - 1 : 0;
                     keyboardFocus = true;
                     break;
@@ -664,6 +719,11 @@ namespace FireRescue
                 else if (index == SkinPlay)
                 {
                     if (TeamScreen && !LocalPads.CanStart) return;
+                    if (LocalPads.Count == 1 && LocalPads.IsKeyboard(0))
+                    {
+                        chosenSkin = LocalPads.Card(0);
+                        LocalPads.Reset();
+                    }
                     if (LocalPads.Count==0) FirefighterSkin.Save(SkinOrder[chosenSkin]);
                     starting = true;
                     SceneManager.LoadSceneAsync(FirstLevel);
@@ -688,9 +748,12 @@ namespace FireRescue
                     ShowSkinSelection(true);
                     break;
                 case 1:
-                    ShowSettings(true);
+                    guide.Open();
                     break;
                 case 2:
+                    ShowSettings(true);
+                    break;
+                case 3:
                     Application.Quit();
                     break;
             }
@@ -732,7 +795,7 @@ namespace FireRescue
             settingsOpen = open;
             glassDirty = true;
             pressedIndex = -1;
-            selection = open ? 0 : 1;
+            selection = open ? 0 : 2;
             if (!open)
                 PlayerPrefs.Save();
         }

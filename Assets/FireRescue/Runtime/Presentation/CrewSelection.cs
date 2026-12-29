@@ -16,6 +16,16 @@ namespace FireRescue
             public Vector2 light;
         }
 
+        struct Command
+        {
+            public string button, label;
+            public float cap, width;
+            public int pulse;
+        }
+        readonly Command[] commands = new Command[4];
+        const float LaunchWidth = 426, Gap = 32, Inset = 31;
+        int commandCount;
+        Rect launchHit;
         readonly Card[] cards = { new(), new(), new(), new() };
         readonly float[] keyTimes = { -1, -1, -1, -1 };
         static readonly string[] Counts = { "0 / 4", "1 / 4", "2 / 4", "3 / 4", "4 / 4" };
@@ -69,6 +79,7 @@ namespace FireRescue
             active = false;
             previousCount = 0;
             dockTarget = 0;
+            launchHit = default;
             canStart = false;
             for (int i = 0; i < cards.Length; i++)
             {
@@ -98,11 +109,12 @@ namespace FireRescue
             previousCount = LocalPads.Count;
             if (canStart != LocalPads.CanStart) stateTime = now;
             canStart = LocalPads.CanStart;
-            bool joining = LocalPads.Count < 4;
+            var keys = LocalPads.KeyboardMenu();
+            if (keys.Press(LocalPads.Start) && canStart) keyTimes[3] = stateTime = now;
             readyCount = 0;
             for (int i = 0; i < LocalPads.Count; i++)
             {
-                var pad = LocalPads.Player(i);
+                var pad = LocalPads.IsKeyboard(i) ? keys : LocalPads.Player(i);
                 if (pad.Press(LocalPads.Left | LocalPads.Right)) keyTimes[0] = now;
                 if (pad.Press(LocalPads.A)) keyTimes[1] = now;
                 if (pad.Press(LocalPads.B)) keyTimes[2] = now;
@@ -113,8 +125,7 @@ namespace FireRescue
             float open = Mathf.SmoothStep(0, 1, (now - entered) / .32f);
             float nudge = Pop(now - countTime);
             Header = Center(new Vector2(960, 127 - 24 * (1 - open)), 544 + 9*nudge, 103 + 6*nudge);
-            float span = LocalPads.Count == 0 ? 448 : canStart ? (joining ? 775 : 572) :
-                (joining ? 592 : 505) + (CanSwitch ? 222 : 0);
+            float span = LayoutCommands();
             if (span != dockTarget)
             {
                 dockStart = dockTarget == 0 ? span : Dock.width;
@@ -135,7 +146,7 @@ namespace FireRescue
                     c.direction = 0;
                     if (slot >= 0 && c.owner != slot)
                     {
-                        var pad = LocalPads.Player(slot);
+                        var pad = LocalPads.IsKeyboard(slot) ? keys : LocalPads.Player(slot);
                         c.direction = pad.Press(LocalPads.Left) ? -1 : pad.Press(LocalPads.Right) ? 1 : 0;
                     }
                     if (slot != c.owner) c.lockIn = 0;
@@ -235,25 +246,33 @@ namespace FireRescue
             }
 
             float s = Mathf.SmoothStep(0, 1, c.lockIn);
-            float width = 108 + 54*s + 10*c.motion;
+            bool keyboard = LocalPads.IsKeyboard(slot);
+            float width = (keyboard ? 192 : 108) + 54*s + 10*c.motion;
             Rect badge = Center(anchor, width, 64 + 6*c.motion);
             Paint(badge, White(.82f), badge.height/2);
             tint.a = .37f + .27f*s;
             Paint(badge, tint, badge.height/2);
             Paint(badge, White(.94f), badge.height/2, 2.5f);
             id.normal.textColor = PlayerInk(slot);
-            GUI.Label(Center(anchor - Vector2.right*23*s, 100, 63), Ids[slot], id);
+            Vector2 label = anchor - Vector2.right*23*s;
+            GUI.Label(Center(label - Vector2.right*(keyboard ? 39 : 0), 86, 63), Ids[slot], id);
+            if (keyboard)
+            {
+                key.normal.textColor = PlayerInk(slot);
+                GUI.Label(Center(label + Vector2.right*38, 76, 63), "鍵鼠", key);
+                key.normal.textColor = Ink;
+            }
             if (CanSwitch && s < .98f)
             {
                 Color arrow = PlayerInk(slot);
                 arrow.a = 1-s;
-                float gap = 97 + c.motion*6;
+                float gap = (keyboard ? 131 : 97) + c.motion*6;
                 Chevron(anchor - Vector2.right*gap, 12, arrow);
                 Chevron(anchor + Vector2.right*gap, -12, arrow);
             }
             if (s > 0)
             {
-                Vector2 mark = anchor + Vector2.right*40;
+                Vector2 mark = anchor + Vector2.right*(keyboard ? 82 : 40);
                 float d = 43*s;
                 Paint(Center(mark, d, d), PlayerInk(slot), d/2);
                 if (s > .40f)
@@ -265,12 +284,52 @@ namespace FireRescue
             }
         }
 
+        // Mouse users can select their card, click it again to confirm, and launch
+        // with the same all-ready check as a controller or Enter.
+        internal bool Click(Vector2 point)
+        {
+            if (!active) return false;
+            if (LocalPads.CanStart && launchHit.Contains(point))
+            {
+                keyTimes[3] = stateTime = CrewGlass.Now;
+                return true;
+            }
+            for (int i = 0; i < cards.Length; i++)
+                if (cards[i].shape.Contains(point)) { LocalPads.ClickPortrait(i); break; }
+            return false;
+        }
+
+        void AddCommand(string button, float cap, string label, int pulse)
+        {
+            commands[commandCount++] = new Command { button = button, cap = cap, label = label,
+                width = cap + 22 + 32*label.Length, pulse = pulse };
+        }
+
+        float LayoutCommands()
+        {
+            commandCount = 0;
+            bool open = LocalPads.Count < cards.Length;
+            int kb = LocalPads.KeyboardSlot;
+            bool keyboardWaiting = kb >= 0 && !LocalPads.Ready(kb);
+            bool padWaiting = readyCount + (keyboardWaiting ? 1 : 0) < LocalPads.Count;
+            if (LocalPads.Count > 0 && CanSwitch) AddCommand(null, 98, "選角", 0);
+            if (kb < 0 && open) AddCommand("空白鍵", 119, "鍵鼠加入", 1);
+            else if (keyboardWaiting) AddCommand("空白鍵", 119, "準備", 1);
+            if (open || padWaiting)
+                AddCommand("A", 56, !padWaiting ? "手把加入" : open ? "加入／準備" : "準備", 1);
+            bool both = kb >= 0 || LocalPads.Count == 0;
+            AddCommand(both ? "Esc / B" : "B", both ? 132 : 56,
+                LocalPads.Count == 0 ? "返回" : canStart ? "取消準備" : readyCount > 0 ? "取消／退出" : "退出", 2);
+            float width = Inset*2 - Gap;
+            for (int i=0; i<commandCount; i++) width += commands[i].width + Gap;
+            return width + (canStart ? Gap + LaunchWidth - 16 : 0);
+        }
+
         void DrawDock(bool starting)
         {
-            bool open = LocalPads.Count < 4;
             float y = Dock.center.y;
             HudGlass.Draw(Dock, Dock.height/2, .70f);
-            float x = Dock.center.x - dockTarget/2 + 36;
+            float x = Dock.center.x - dockTarget/2 + Inset;
             float appear = Mathf.SmoothStep(.42f, 1, (CrewGlass.Now-dockChanged)/.14f);
             var previous = GUI.matrix;
             var original = GUI.color;
@@ -279,53 +338,42 @@ namespace FireRescue
             Vector3 pivot = Dock.center;
             GUI.matrix = previous * Matrix4x4.TRS(pivot, Quaternion.identity, new Vector3(fit,fit,1))
                 * Matrix4x4.Translate(-pivot);
-            DrawCommands(open, x, y, starting);
-            GUI.matrix = previous;
-            GUI.color = original;
-        }
-
-        void DrawCommands(bool open, float x, float y, bool starting)
-        {
-            if (LocalPads.Count == 0)
+            for (int i = 0; i < commandCount; i++)
             {
-                Key(Center(new Vector2(x+28, y), 56, 56), "A", key);
-                GUI.Label(Center(new Vector2(x+116, y), 96, 70), "加入", small);
-                Key(Center(new Vector2(x+243, y), 56, 56), "B", key, Pop(CrewGlass.Now-keyTimes[2]));
-                GUI.Label(Center(new Vector2(x+331, y), 96, 70), "返回", small);
-                return;
+                var cmd = commands[i];
+                float push = Pop(CrewGlass.Now-keyTimes[cmd.pulse]);
+                var cap = new Rect(x, y-27, cmd.cap, 54);
+                if (cmd.button != null) Key(cap, cmd.button, key, push);
+                else
+                {
+                    Paint(Center(cap.center, cap.width+6*push, cap.height+4*push), White(.82f), 24);
+                    Chevron(cap.center-Vector2.right*26, 10, Ink);
+                    Chevron(cap.center+Vector2.right*26, -10, Ink);
+                }
+                GUI.Label(new Rect(cap.xMax+12, y-35, cmd.width-cmd.cap-12, 70), cmd.label, small);
+                x += cmd.width + Gap;
             }
-            if (CanSwitch)
-            {
-                float push = Pop(CrewGlass.Now-keyTimes[0]);
-                var cap = Center(new Vector2(x+48, y), 99+push*6, 55+push*4);
-                Paint(cap, White(.82f), 24);
-                Chevron(new Vector2(cap.center.x-26,y), 10, Ink);
-                Chevron(new Vector2(cap.center.x+26,y), -10, Ink);
-                GUI.Label(Center(new Vector2(x+151, y), 92, 70), "選角", small);
-                x += 222;
-            }
-            if (!canStart || open)
-            {
-                Key(Center(new Vector2(x+28, y), 56, 56), "A", key, Pop(CrewGlass.Now-keyTimes[1]));
-                string text = canStart ? "加入" : open ? "加入／準備" : "準備";
-                float w = canStart || !open ? 92 : 180;
-                GUI.Label(Center(new Vector2(x+66+w/2, y), w, 70), text, small);
-                x += canStart ? 204 : open ? 283 : 196;
-            }
-            Key(Center(new Vector2(x+28, y), 56, 56), "B", key, Pop(CrewGlass.Now-keyTimes[2]));
-            bool mixed = readyCount > 0 && !canStart;
-            GUI.Label(Center(new Vector2(x+(mixed ? 159 : 143), y), mixed ? 180 : 148, 70),
-                canStart ? "取消準備" : mixed ? "取消／退出" : "退出選角", small);
+            launchHit = default;
             if (canStart)
             {
-                var launch = Center(new Vector2(Dock.center.x + dockTarget*.5f - 150, y), 268, 76);
-                Paint(launch, new Color(.77f, .95f, .82f, .93f), 38);
+                var launch = new Rect(x, y-38, LaunchWidth, 76);
+                launchHit = Center(Vector2.Lerp(Dock.center, launch.center, fit), LaunchWidth*fit, 76*fit);
+                float push = Pop(CrewGlass.Now-keyTimes[3]);
+                bool hover = launch.Contains(Event.current.mousePosition);
+                Paint(launch, hover ? new Color(.63f,.94f,.76f) : new Color(.77f,.95f,.82f,.93f), 38);
                 Paint(launch, White(.9f), 38, 2);
-                Key(Center(launch.center - Vector2.right*57, 125, 52), "START", key, Pop(CrewGlass.Now-keyTimes[3]));
+                Key(new Rect(x+12, y-26, 117, 52), "Enter", key, push);
+                GUI.Label(new Rect(x+129, y-30, 33, 60), "/", key);
+                Key(new Rect(x+162, y-26, 155, 52), "", key, push);
+                for (int j=-1; j<=1; j++)
+                    Paint(Center(new Vector2(x+189,y+j*8), 24, 4), Ink, 2);
+                GUI.Label(new Rect(x+207,y-30,98,60), "START", key);
                 small.normal.textColor = PlayerInk(0);
-                GUI.Label(Center(launch.center + Vector2.right*64, 110, 64), starting ? "出發中" : "出發", small);
+                GUI.Label(new Rect(x+318, y-32, 104, 64), starting ? "出發中" : "出發", small);
                 small.normal.textColor = Ink;
             }
+            GUI.matrix = previous;
+            GUI.color = original;
         }
     }
 }

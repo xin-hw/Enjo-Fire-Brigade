@@ -361,7 +361,7 @@ namespace FireRescue
                 if (sprayThroughWall)
                 {
                     Need(rushBag.RemainingAmount == 0 && story.ManFire.IsBurning && !story.BottleGiven &&
-                        !contact.IsDead && story.ActionPrompt == "太白粉用完　R 重來",
+                        !contact.IsDead && story.ActionPrompt == "太白粉用完，暫停後重來",
                         "Spraying early into the divider wastes the finite bag and cannot unlock cola");
                     yield break;
                 }

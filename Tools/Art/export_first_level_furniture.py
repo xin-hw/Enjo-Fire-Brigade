@@ -1,5 +1,5 @@
 """Run from the project root with Blender 5.1 -b --disable-autoexec -P Tools/Art/export_first_level_furniture.py -- <extracted folder>."""
-import bpy, pathlib, mathutils, struct
+import bpy, bmesh, pathlib, mathutils, struct
 root = pathlib.Path.cwd()
 out = root / 'Assets/StreamingAssets/Furniture'
 out.mkdir(exist_ok=True)
@@ -52,6 +52,27 @@ tree.balance()
 import sys
 source = pathlib.Path(sys.argv[sys.argv.index('--') + 1])
 
+def repair_desk(mesh):
+    # The mirrored drawer banks include two doubled end panels and two loose
+    # underside strips. Work on the evaluated copy, keeping the artist's UVs.
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
+        strips = [face for face in bm.faces if len(face.edges) == 4
+                  and sum(edge.is_boundary for edge in face.edges) == 3
+                  and abs(face.normal.z) > .999]
+        if len(strips) == 2:
+            bmesh.ops.delete(bm, geom=strips, context='FACES')
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        if any(not edge.is_contiguous for edge in bm.edges) or bm.calc_volume(signed=True) <= 0:
+            raise ValueError('Desk needs a closed, outward-facing mesh')
+        bm.to_mesh(mesh)
+        mesh.update()
+    finally:
+        bm.free()
+
+
 # Each material block contains linear RGBA, optional packed texture and triangle corners.
 for f in source.rglob('*.blend'):
     if f.stem not in names:
@@ -69,6 +90,8 @@ for f in source.rglob('*.blend'):
             continue
         o = obj.evaluated_get(graph)
         m = o.to_mesh()
+        if name == 'Desk':
+            repair_desk(m)
         m.calc_loop_triangles()
         mat = o.matrix_world
         normal = mat.to_3x3().inverted_safe().transposed()

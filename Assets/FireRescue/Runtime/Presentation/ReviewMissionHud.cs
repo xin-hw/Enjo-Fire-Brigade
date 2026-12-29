@@ -14,9 +14,11 @@ namespace FireRescue
         internal static readonly float[] MessageTimes = { 0, 2.1f, 3.55f, 4.55f, 5.85f };
         internal const float BlockedAt = 8.35f;
         GUIStyle message, sender, key, action;
-        static readonly string[] Buttons = { "WASD", "左鍵", "右鍵", "E", "Q", "滑鼠側鍵" };
+        static readonly string[] Buttons = { "WASD", "左鍵", "右鍵", "E", "Q", "R", "滑鼠" };
         static readonly string[] Actions = { "移動", "拿斧／劈門", "噴灑", "拿取／接管", "放下物品", "按住找補給" };
-        float[] pressAge = new float[Buttons.Length];
+        float[] pressAge = new float[Actions.Length];
+        float[] keyboardAge;
+        Vector2 initialPointer;
         CrewHud crewHud;
         float resultAge;
         bool firstPadFrame = true, suppressSkip;
@@ -39,6 +41,7 @@ namespace FireRescue
                 crewHud = new CrewHud(camera, LocalCrew.Players);
                 crewPause = mission.GetComponent<FirstLevelPause>();
                 pressAge = new float[PadButtons.Length];
+                if (LocalPads.HasKeyboard) keyboardAge = new float[Buttons.Length];
             }
             ThemeMusic.EnsurePlaying();
             gameObject.AddComponent<GameplayAudio>().Bind(mission, hose);
@@ -123,7 +126,7 @@ namespace FireRescue
             {
                 float t = resultAge - (IsRestartHintVisible ? 0 : 1.5f);
                 return CrewGlass.Center(new Vector2(640, 582 + 16 * Mathf.SmoothStep(1, 0, t/.2f)),
-                    398, 61 + 6*CrewGlass.Pop(t));
+                    LocalPads.HasKeyboard ? 484 : 398, 61 + 6*CrewGlass.Pop(t));
             }
         }
 
@@ -133,10 +136,12 @@ namespace FireRescue
             Rect bar = CrewEndBar;
             HudGlass.Draw(bar, bar.height/2, .75f);
             float y = bar.center.y;
-            CrewGlass.Key(CrewGlass.Center(new Vector2(492,y), 49, 36), "X", key);
-            GUI.Label(CrewGlass.Center(new Vector2(570,y), 105, 44), "重新開始", action);
-            CrewGlass.Key(CrewGlass.Center(new Vector2(672,y), 74, 36), "BACK", key);
-            GUI.Label(CrewGlass.Center(new Vector2(764,y), 101, 44), "返回選角", action);
+            bool mixed = LocalPads.HasKeyboard;
+            float cap = mixed ? 82 : 49;
+            CrewGlass.Key(new Rect(bar.x+26, y-18, cap, 36), mixed ? "R / X" : "X", key);
+            GUI.Label(new Rect(bar.x+26+cap, y-22, 105, 44), "重新開始", action);
+            CrewGlass.Key(new Rect(bar.x+146+cap, y-18, mixed ? 127 : 74, 36), mixed ? "退格 / BACK" : "BACK", key);
+            GUI.Label(new Rect(bar.xMax-126, y-22, 101, 44), "返回選角", action);
         }
 
         void DrawOpening(BookRescueSequence story)
@@ -233,17 +238,26 @@ namespace FireRescue
                     held |= pad.held;
                 }
                 // A held across the intro skip hasn't taught the pickup action.
-                if (firstPadFrame) suppressSkip = (held & LocalPads.A) != 0;
-                firstPadFrame = false;
+                if (firstPadFrame)
+                {
+                    suppressSkip = (held & LocalPads.A) != 0;
+                    initialPointer = Input.mousePosition;
+                    firstPadFrame = false;
+                }
                 if ((held & LocalPads.A) == 0) suppressSkip = false;
-                AdvanceHints(CrewGlass.Delta, moved, (held & LocalPads.Axe) != 0,
-                    (held & LocalPads.Spray) != 0, !suppressSkip && (held & LocalPads.A) != 0,
-                    (held & LocalPads.B) != 0, (held & LocalPads.Focus) != 0, aimed);
+                float dt = CrewGlass.Delta;
+                AdvanceHints(dt, moved, (held & LocalPads.Axe) != 0, (held & LocalPads.Spray) != 0,
+                    !suppressSkip && (held & LocalPads.A) != 0, (held & LocalPads.B) != 0,
+                    (held & LocalPads.Focus) != 0, aimed);
+                if (keyboardAge != null)
+                    TickKeys(keyboardAge, dt, LocalPlayerInput.KeyboardMove != Vector2.zero,
+                        Input.GetMouseButtonDown(0), Input.GetMouseButtonDown(1),
+                        Input.GetKeyDown(KeyCode.E), Input.GetKeyDown(KeyCode.Q),
+                        LocalPlayerInput.KeyboardScan, ((Vector2)Input.mousePosition-initialPointer).sqrMagnitude > 9);
                 crewHud.Update(HintPanel(false), mission.BookRescue.Line != null);
                 return;
             }
-            bool move = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) ||
-                        Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D);
+            bool move = LocalPlayerInput.KeyboardMove != Vector2.zero;
             AdvanceHints(Time.unscaledDeltaTime, move, Input.GetMouseButtonDown(0),
                 Input.GetMouseButtonDown(1), Input.GetKeyDown(KeyCode.E),
                 Input.GetKeyDown(KeyCode.Q), input.ResourceFocusHeld);
@@ -252,25 +266,35 @@ namespace FireRescue
         internal void AdvanceHints(float dt, bool move, bool axe, bool spray, bool take, bool drop, bool scan, bool aim = false)
         {
             if (!mission.AllowsInput) return;
-            for (int i=0;i<pressAge.Length;i++)
+            TickKeys(pressAge, dt, move, axe, spray, take, drop, scan, aim);
+        }
+
+        static void TickKeys(float[] ages, float dt, bool move, bool axe, bool spray, bool take,
+            bool drop, bool scan, bool aim)
+        {
+            for (int i=0; i<ages.Length; i++)
             {
                 bool pressed = i switch { 0=>move, 1=>axe, 2=>spray, 3=>take, 4=>drop, 5=>scan, _=>aim };
-                if (pressAge[i]>0 || pressed) pressAge[i]=Mathf.Min(.85f,pressAge[i]+dt);
+                if (ages[i]>0 || pressed) ages[i]=Mathf.Min(.85f,ages[i]+dt);
             }
         }
 
-        float Space(int i) => 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.52f,.85f,pressAge[i]));
+        // In a mixed group both sets of controls must have been tried before a row retires.
+        float RowAge(int i) => keyboardAge == null ? pressAge[i] : Mathf.Min(pressAge[i],keyboardAge[i]);
+        static float HintAlpha(float age) => 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.34f,.65f,age));
+        float Space(int i) => 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.52f,.85f,RowAge(i)));
         internal Rect HintPanel(bool prompt)
         {
             float height=0;
             for(int i=0;i<pressAge.Length;i++) height+=RowPitch*Space(i);
             if (height<=0) return Rect.zero;
             height+=14*Mathf.Clamp01(height/RowPitch);
-            return new Rect(RightColumn,Bottom-(prompt?50:0)-height,208,height);
+            float extra = keyboardAge != null ? 66 : 0;
+            return new Rect(RightColumn-extra,Bottom-(prompt?50:0)-height,208+extra,height);
         }
 
         static readonly Rect Completion = new(456,260,368,100);
-        static readonly Rect SkipRect = new(1080,644,184,52);
+        static Rect SkipRect => LocalPads.HasKeyboard ? new Rect(1020,644,244,52) : new Rect(1080,644,184,52);
         static readonly Rect Prompt = new(RightColumn,652,208,40);
         internal string PromptText(BookRescueSequence sequence)
         {
@@ -351,30 +375,43 @@ namespace FireRescue
             for (int row=0;row<pressAge.Length;row++)
             {
                 int i = crewHud == null ? row : PadOrder[row];
-                float age=pressAge[i];
-                float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.34f,.65f,age));
+                float alpha = HintAlpha(RowAge(i));
                 if (alpha>0)
                 {
-                    float push=Mathf.SmoothStep(0,1,age/.085f)
-                        -1.16f*Mathf.SmoothStep(0,1,(age-.11f)/.13f)
-                        +.16f*Mathf.SmoothStep(0,1,(age-.24f)/.09f);
-                    var cap=new Rect(panel.x+11,y,76,26);
-                    Paint(new Rect(cap.x,cap.y+2,76,26),new Color(.15f,.20f,.23f,.22f*alpha),10);
-                    var matrix=GUI.matrix;
-                    GUIUtility.ScaleAroundPivot(new Vector2(1-.09f*push,1-.14f*push),cap.center);
-                    cap.y+=3*push;
-                    float frost=Mathf.Lerp(i==5?.82f:.68f,.30f,push);
-                    Paint(cap,new Color(1,1,1,frost*alpha),10);
-                    GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-                        new Color(1,1,1,.56f*alpha),1,10);
+                    if (keyboardAge != null)
+                    {
+                        DrawHintKey(new Rect(panel.x+10,y,74,26), Buttons[i], i==5, alpha, keyboardAge[i]);
+                        DrawHintKey(new Rect(panel.x+90,y,63,26), PadButtons[i], i==5, alpha, pressAge[i]);
+                    }
+                    else
+                        DrawHintKey(new Rect(panel.x+11,y,76,26), crewHud != null ? PadButtons[i] : Buttons[i], i==5, alpha, pressAge[i]);
                     GUI.color=old*new Color(1,1,1,alpha);
-                    GUI.Label(cap,crewHud != null ? PadButtons[i] : Buttons[i],key);
-                    GUI.matrix=matrix;
-                    GUI.Label(new Rect(panel.x+89,y,115,26),i==6 ? "瞄準" : Actions[i],action);
+                    GUI.Label(new Rect(panel.xMax-119,y,115,26),i==6 ? "瞄準" : Actions[i],action);
                     GUI.color=old;
                 }
                 y+=RowPitch*Space(i);
             }
+        }
+
+        void DrawHintKey(Rect cap, string label, bool scan, float alpha, float age)
+        {
+            float push=Mathf.SmoothStep(0,1,age/.085f)
+                -1.16f*Mathf.SmoothStep(0,1,(age-.11f)/.13f)
+                +.16f*Mathf.SmoothStep(0,1,(age-.24f)/.09f);
+            alpha = Mathf.Max(.32f * alpha, HintAlpha(age));
+            Paint(new Rect(cap.x,cap.y+2,cap.width,26),new Color(.15f,.20f,.23f,.22f*alpha),10);
+            var matrix = GUI.matrix;
+            var old = GUI.color;
+            GUIUtility.ScaleAroundPivot(new Vector2(1-.09f*push,1-.14f*push),cap.center);
+            cap.y+=3*push;
+            float frost=Mathf.Lerp(scan?.82f:.68f,.30f,push);
+            Paint(cap,new Color(1,1,1,frost*alpha),10);
+            GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                new Color(1,1,1,.56f*alpha),1,10);
+            GUI.color=old*new Color(1,1,1,alpha);
+            GUI.Label(cap,label,key);
+            GUI.matrix=matrix;
+            GUI.color=old;
         }
 
         void Chat(float bottom, string line, float age)

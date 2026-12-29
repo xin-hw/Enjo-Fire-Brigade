@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2560" height="1440" viewBox="0 0 1280 720">
+  <!-- Text and controls are typeset at runtime by FireGuide. Export at 2x, preserving alpha. -->
+  <defs>
+    <linearGradient id="leather" x2=".18" y2="1">
+      <stop stop-color="#d25540"/><stop offset=".57" stop-color="#ad352d"/><stop offset="1" stop-color="#812528"/>
+    </linearGradient>
+    <linearGradient id="left" x2="1" y2="0">
+      <stop stop-color="#fcf1da"/><stop offset=".025" stop-color="#fff7e6"/><stop offset=".63" stop-color="#fff9ed"/>
+      <stop offset=".927" stop-color="#fff6e3"/><stop offset="1" stop-color="#e4c8a4"/>
+    </linearGradient>
+    <linearGradient id="right" x2="1" y2="0">
+      <stop stop-color="#dfc19e"/><stop offset=".075" stop-color="#fff6e3"/><stop offset=".5" stop-color="#fffbf2"/>
+      <stop offset=".98" stop-color="#fff9ed"/><stop offset="1" stop-color="#f9ebd1"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#605653"/><stop offset=".26" stop-color="#ebdbbb"/><stop offset=".45" stop-color="#fffefb"/>
+      <stop offset=".65" stop-color="#c4996d"/><stop offset="1" stop-color="#695345"/>
+    </linearGradient>
+    <linearGradient id="red" x2=".23" y2="1"><stop stop-color="#ff653c"/><stop offset="1" stop-color="#e62829"/></linearGradient>
+    <linearGradient id="orange" x2="0" y2="1"><stop stop-color="#ffc227"/><stop offset="1" stop-color="#f07813"/></linearGradient>
+    <linearGradient id="blue" x2=".3" y2="1"><stop stop-color="#3eafff"/><stop offset="1" stop-color="#2351cb"/></linearGradient>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="14" height="14"><circle cx="2" cy="2" r="1" fill="#b89162" opacity=".20"/></pattern>
+    <g id="ring">
+      <circle cx="-24" cy="1" r="10" fill="#b99776"/><circle cx="24" cy="1" r="10" fill="#b99776"/>
+      <circle cx="-24" r="7.6" fill="#624632"/><circle cx="24" r="7.6" fill="#624632"/>
+      <path d="M-23 6 Q0 0 23 6" fill="none" stroke="#9a734b" stroke-width="10" stroke-linecap="round" opacity=".36"/>
+      <rect x="-28" y="-5" width="56" height="10" rx="5" fill="url(#steel)" stroke="#705042" stroke-width="1.45"/>
+      <rect x="-23" y="-2" width="10" height="2" rx="1" fill="white" opacity=".92"/>
+    </g>
+    <path id="star" d="M0 -10 Q1.4 -1.4 8 0 Q1.4 1.4 0 10 Q-1.4 1.4 -8 0 Q-1.4 -1.4 0 -10Z"/>
+    <path id="flame" d="M60 116C36 117 13 101 13 76C13 65 20 53 18 43C29 46 33 52 35 60C48 45 30 27 59 7C54 30 91 35 84 64C91 60 96 49 96 44C118 64 108 118 60 116Z"/>
+    <g id="ordinary" stroke-linejoin="round" stroke-linecap="round">
+      <use xlink:href="#flame" transform="translate(1 4)" fill="#91604a" stroke="#91604a" stroke-width="13" opacity=".24"/>
+      <use xlink:href="#flame" fill="white" stroke="white" stroke-width="14"/>
+      <use xlink:href="#flame" fill="url(#red)" stroke="#921f21" stroke-width="4"/>
+      <path d="M61 114C39 115 25 98 30 76C32 82 36 85 42 86C40 67 63 60 60 42C79 57 81 72 76 83C83 81 87 76 90 69C98 92 84 114 61 114Z" fill="#ff9c25"/>
+      <path d="M61 112C45 112 39 98 48 86C48 91 52 93 54 93C54 86 63 81 63 73C69 80 78 92 75 101C73 108 69 112 61 112Z" fill="#fff381"/>
+      <path d="M49 40Q48 31 52 26 M25 70L24 76" fill="none" stroke="#ffb193" stroke-width="4.8"/>
+    </g>
+    <path id="oilFire" d="M62 116C27 116 11 94 12 73Q13 57 27 44Q25 60 33 65C31 36 58 31 57 9C67 15 72 32 70 41Q82 36 82 23C98 39 89 57 92 65Q100 60 102 55C118 78 103 116 62 116Z"/>
+    <g id="oil" stroke-linejoin="round" stroke-linecap="round">
+      <use xlink:href="#oilFire" transform="translate(1 4)" stroke="#996940" stroke-width="14" fill="#996940" opacity=".25"/>
+      <use xlink:href="#oilFire" fill="white" stroke="white" stroke-width="14"/>
+      <use xlink:href="#oilFire" fill="url(#orange)" stroke="#a64819" stroke-width="4"/>
+      <path d="M60 111C44 111 33 101 33 87C33 74 49 62 61 42C67 55 88 73 88 87C88 101 76 111 60 111Z" fill="#fff183" stroke="#d97b16" stroke-width="3"/>
+      <path d="M45 89C44 81 50 75 55 68" stroke="#fffef1" stroke-width="6" fill="none"/>
+      <path d="M44 51L48 44M24 69L23 74" fill="none" stroke="#ffe6a2" stroke-width="4.8"/>
+    </g>
+    <g id="electric" stroke-linecap="round" stroke-linejoin="round">
+      <use xlink:href="#flame" transform="translate(119 4) scale(-1 1)" stroke="#82684b" stroke-width="14" fill="#82684b" opacity=".25"/>
+      <use xlink:href="#flame" transform="translate(120 0) scale(-1 1)" fill="white" stroke="white" stroke-width="14"/>
+      <use xlink:href="#flame" transform="translate(120 0) scale(-1 1)" fill="url(#blue)" stroke="#1d4381" stroke-width="4"/>
+      <path d="M60 111C37 110 25 92 30 72L39 81C37 68 50 51 57 47C54 59 73 68 75 78C81 76 84 71 86 66C97 86 83 109 60 111Z" fill="#59e6ff"/>
+      <path d="M70 34L39 79H57L48 104L82 62H63Z" stroke="#1766b9" stroke-width="3" fill="#fffdf4"/>
+      <path d="M50 40L44 48M95 70L96 76" fill="none" stroke="#b1efff" stroke-width="5"/>
+    </g>
+  </defs>
+  <!-- Hard cover, stitching and stacked paper -->
+  <rect x="46" y="56" width="1188" height="637" rx="38" fill="#251625" opacity=".2"/>
+  <rect x="48" y="47" width="1184" height="636" rx="34" fill="#621e24" stroke="#541b21" stroke-width="4"/>
+  <rect x="48" y="39" width="1184" height="635" rx="34" fill="url(#leather)" stroke="#672522" stroke-width="4"/>
+  <rect x="59" y="49" width="1162" height="615" rx="27" fill="none" stroke="#f79e72" stroke-width="2.2" stroke-dasharray="7 5"/>
+  <rect x="610" y="38" width="60" height="640" rx="9" fill="#82202a"/>
+  <path id="paper" d="M640 66Q612 52 558 52H99Q73 52 73 75V611Q73 635 100 635H560Q613 635 640 650Q667 635 720 635H1180Q1207 635 1207 611V75Q1207 52 1181 52H722Q668 52 640 66Z" fill="#b69272" stroke="#793d2b" stroke-width="2" transform="translate(0 20)"/>
+  <use xlink:href="#paper" transform="translate(0 -5)"/>
+  <path d="M77 622Q77 646 105 646H557Q610 646 640 661Q670 646 723 646H1175Q1203 646 1203 622" fill="none" stroke="#ffe5b9" stroke-width="5"/>
+  <path d="M77 615Q77 639 105 639H557Q610 639 640 654Q670 639 723 639H1175Q1203 639 1203 615" fill="none" stroke="#ffefcb" stroke-width="4"/>
+  <path d="M640 66Q612 52 558 52H99Q73 52 73 75V611Q73 635 100 635H560Q613 635 640 650Z" fill="url(#left)" stroke="#9b6541" stroke-width="2"/>
+  <path d="M640 66Q668 52 722 52H1181Q1207 52 1207 75V611Q1207 635 1180 635H720Q667 635 640 650Z" fill="url(#right)" stroke="#9b6541" stroke-width="2"/>
+  <rect x="87" y="70" width="510" height="551" rx="14" fill="url(#dots)"/>
+  <path d="M536 34H584V114L560 99L536 114Z" fill="#823e2a" opacity=".22" transform="translate(3 5)"/>
+  <path d="M536 34H584V114L560 99L536 114Z" fill="#cb3933" stroke="#872c2a" stroke-width="2"/>
+  <path d="M543 38V102L560 91L577 102V38" fill="none" stroke="#ffb581" stroke-width="1.7" stroke-dasharray="4 3"/>
+  <use xlink:href="#star" transform="translate(560 66) scale(1.06)" fill="#ffed9c"/>
+  <g transform="translate(640 0)">
+    <use xlink:href="#ring" y="126"/><use xlink:href="#ring" y="216"/><use xlink:href="#ring" y="306"/>
+    <use xlink:href="#ring" y="396"/><use xlink:href="#ring" y="486"/><use xlink:href="#ring" y="576"/>
+  </g>
+  <g fill="none" stroke-width="3" stroke-linecap="round">
+    <path d="M106 135H587 M694 135H1174" stroke="#a67a5d"/>
+    <path d="M106 274H587 M106 407H587" stroke="#dfc5a6" stroke-dasharray="3 6" stroke-width="2"/>
+  </g>
+  <g transform="translate(108 77)" fill="#db4932" stroke="#9f3025" stroke-linejoin="round" stroke-width="2.2">
+    <path d="M6 12L19 1H31L44 12V40H6Z"/><path d="M2 12H48V18H2Z" fill="#fc7053"/>
+    <path d="M-2 25H6V33H-2Z M44 25H52V33H44Z"/>
+    <path d="M18 2V-2H32V2Z" fill="#ff8b64"/>
+    <circle cx="18" cy="29" r="2.3" fill="#432823" stroke="none"/><circle cx="32" cy="29" r="2.3" fill="#432823" stroke="none"/>
+    <path d="M23 34H27" stroke="#432823" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(691 80)" stroke="#325747" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M8 13Q10 4 20 5L34 5Q44 4 46 13L51 32Q51 40 43 39L34 30H20L11 39Q3 40 3 32Z" fill="#86c5a1"/>
+    <path d="M13 18H23M18 13V23"/><circle cx="35" cy="20" r="2.5" fill="#fff5cd"/><circle cx="41" cy="14" r="2.5" fill="#fff5cd"/>
+  </g>
+  <!-- Die-cut stickers on the fire reference page -->
+  <circle cx="167" cy="205" r="55" fill="#ffdfc9"/><circle cx="167" cy="338" r="55" fill="#ffe6ad"/><circle cx="167" cy="471" r="55" fill="#d4edff"/>
+  <use xlink:href="#ordinary" transform="translate(112 146) rotate(-6 55 55) scale(.91)"/>
+  <use xlink:href="#oil" transform="translate(112 279) rotate(4 55 55) scale(.91)"/>
+  <use xlink:href="#electric" transform="translate(112 412) rotate(5 55 55) scale(.91)"/>
+  <g fill="#f36335"><use xlink:href="#star" x="121" y="174"/><use xlink:href="#star" x="212" y="192"/></g>
+  <g fill="#ec9825"><use xlink:href="#star" x="120" y="307"/><use xlink:href="#star" x="216" y="324"/></g>
+  <g fill="#2b94ee"><use xlink:href="#star" x="126" y="441"/><use xlink:href="#star" x="212" y="457"/></g>
+  <g transform="translate(113 555) rotate(-1 231 26)">
+    <path d="M0 0H464V57H0Z" fill="#b0824b" opacity=".23" transform="translate(2 3)"/>
+    <rect width="464" height="57" rx="3" fill="#ffe698"/>
+    <path d="M-9 3L39 -9L44 11L-4 22Z M422 43L472 34L475 54L425 62Z" fill="#f7cf72" opacity=".69"/>
+    <path d="M33 24C33 10 53 10 53 24Q53 29 48 33V36H38V33Q33 29 33 24ZM39 41H47" fill="#ffbe32" stroke="#99601c" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

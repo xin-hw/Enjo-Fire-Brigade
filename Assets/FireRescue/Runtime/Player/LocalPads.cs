@@ -3,11 +3,12 @@ using UnityEngine;
 
 namespace FireRescue
 {
-    // XInput device indices are independent from join order. Read edges once per frame.
+    // A seat belongs to one XInput device or to the shared keyboard and mouse.
+    // Seat order, physical controller index and the chosen portrait are independent.
     internal static class LocalPads
     {
         internal const int Up=1, Down=2, Left=4, Right=8, Start=16, Back=32, Focus=256,
-            A=4096, B=8192, X=16384, Axe=65536, Spray=131072;
+            A=4096, B=8192, X=16384, Y=32768, Axe=65536, Spray=131072;
         [StructLayout(LayoutKind.Sequential)]
         internal struct State
         {
@@ -28,6 +29,7 @@ namespace FireRescue
             public bool Press(int mask) => (down & mask) != 0;
             public bool Hold(int mask) => (held & mask) != 0;
         }
+        internal const int Keyboard = -1;
         static readonly Pad[] pads = new Pad[4];
         static readonly int[] devices = new int[4];
         static readonly int[] cards = new int[4];
@@ -41,7 +43,28 @@ namespace FireRescue
         internal static int Card(int slot) => cards[slot];
         internal static bool Ready(int slot) => ready[slot];
         internal static int Owner(int card) => System.Array.IndexOf(cards,card,0,Count);
-        internal static Pad Player(int slot) => Get(devices[slot]);
+        internal static int KeyboardSlot => System.Array.IndexOf(devices, Keyboard, 0, Count);
+        internal static bool HasKeyboard => KeyboardSlot >= 0;
+        internal static bool IsKeyboard(int slot) => slot >= 0 && slot < Count && devices[slot] == Keyboard;
+
+        // The mouse uses a screen position, never a synthetic right stick. Only the
+        // keyboard owner reads the normal keyboard gameplay path in LocalPlayerInput.
+        internal static Pad Player(int slot)
+        {
+            if (slot < 0 || slot >= Count) return default;
+            return IsKeyboard(slot) ? new Pad { connected = true } : Get(devices[slot]);
+        }
+
+        internal static Pad KeyboardMenu()
+        {
+            int keys = 0;
+            if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) keys |= Left;
+            if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) keys |= Right;
+            if (Input.GetKeyDown(KeyCode.Space)) keys |= A;
+            if (Input.GetKeyDown(KeyCode.Escape)) keys |= B;
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) keys |= Start;
+            return new Pad { connected = true, down = keys };
+        }
         internal static bool Any(int button)
         {
             for(int i=0;i<Count;i++) if(Player(i).Press(button)) return true;
@@ -55,11 +78,16 @@ namespace FireRescue
                 return Count>0;
             }
         }
-        internal static void Join(int device)
+        internal static void Join(int device, int preferredCard = 0)
         {
-            if(Count==4 || System.Array.IndexOf(devices,device,0,Count)>=0) return;
-            int card=0;
-            while(Owner(card)>=0) card++;
+            if (device < Keyboard || device >= pads.Length || Count == devices.Length ||
+                System.Array.IndexOf(devices,device,0,Count) >= 0) return;
+            int card = preferredCard;
+            if (card < 0 || card >= cards.Length || Owner(card) >= 0)
+            {
+                card = 0;
+                while (Owner(card) >= 0) card++;
+            }
             devices[Count]=device;
             cards[Count]=card;
             ready[Count++]=false;
@@ -83,16 +111,31 @@ namespace FireRescue
             int to=(cards[slot]+(pad.Press(Left)?3:1))%4;
             for(int i=0;i<3;i++)
             {
-                int other=Owner(to);
-                if(other<0 || !ready[other])
-                {
-                    if(other>=0) cards[other]=cards[slot];
-                    cards[slot]=to;
-                    return;
-                }
+                if (TryChoose(slot, to)) return;
                 to=(to+(pad.Press(Left)?3:1))%4;
             }
         }
+        static bool TryChoose(int slot, int card)
+        {
+            int other = Owner(card);
+            if (ready[slot] || (other >= 0 && ready[other])) return false;
+            if (other >= 0) cards[other] = cards[slot];
+            cards[slot] = card;
+            return true;
+        }
+
+        internal static void ClickPortrait(int card)
+        {
+            int slot = KeyboardSlot;
+            if (slot < 0)
+            {
+                if (Owner(card) < 0) Join(Keyboard, card);
+                return;
+            }
+            if (cards[slot] == card) ready[slot] = !ready[slot];
+            else TryChoose(slot, card);
+        }
+
         static Vector2 Stick(short x,short y)
         {
             Vector2 v=new Vector2(x,y)/32767f;

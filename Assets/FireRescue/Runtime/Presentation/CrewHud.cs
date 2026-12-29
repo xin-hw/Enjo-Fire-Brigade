@@ -24,7 +24,8 @@ namespace FireRescue
         {
             public Action action;
             public int players;
-            public float width;
+            public bool keyboard;
+            public float width, keyWidth;
         }
 
         // Prefer a position under the feet. Try either side before covering another character.
@@ -79,19 +80,36 @@ namespace FireRescue
             {
                 var m = team[i];
                 m.feet = Point(m.player.transform.position);
-                m.aim = Point(m.player.PadAimPoint);
-                var pad = LocalPads.Player(i);
-                if (pad.aim.sqrMagnitude > .005f || pad.Hold(LocalPads.Axe | LocalPads.Spray)) m.lastAim = now;
-                if (pad.Press(LocalPads.A | LocalPads.B | LocalPads.Spray | LocalPads.Axe)) m.pulse = now;
+                bool keyboard = LocalPads.IsKeyboard(i);
+                if (keyboard)
+                {
+                    Vector2 mouse = Input.mousePosition;
+                    var cursor = new Vector2(mouse.x*1280/Screen.width, 720-mouse.y*720/Screen.height);
+                    if ((cursor-m.aim).sqrMagnitude > .01f || Input.GetMouseButton(0) || Input.GetMouseButton(1))
+                        m.lastAim = now;
+                    m.aim = cursor;
+                    if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Q) ||
+                        Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) m.pulse = now;
+                }
+                else
+                {
+                    m.aim = Point(m.player.PadAimPoint);
+                    var pad = LocalPads.Player(i);
+                    if (pad.aim.sqrMagnitude > .005f || pad.Hold(LocalPads.Axe | LocalPads.Spray)) m.lastAim = now;
+                    if (pad.Press(LocalPads.A | LocalPads.B | LocalPads.Spray | LocalPads.Axe)) m.pulse = now;
+                }
                 m.aiming = Mathf.MoveTowards(m.aiming, now - m.lastAim < .72f ? 1 : 0, CrewGlass.Delta*7);
                 var action = Available(m);
                 if (action == Action.None) continue;
                 mask |= (int)action << (i*4);
                 int g = 0;
-                while (g < groupCount && groups[g].action != action) g++;
+                // Same action, different buttons: keep E next to the keyboard player and A next to the pads.
+                while (g < groupCount && (groups[g].action != action || groups[g].keyboard != keyboard)) g++;
                 if (g == groupCount)
                 {
-                    groups[groupCount++] = new Group { action = action, width = 62 + 19*Labels[(int)action].Length };
+                    float keyWidth = keyboard && action == Action.Gas ? 52 : 37;
+                    groups[groupCount++] = new Group { action = action, keyboard = keyboard, keyWidth = keyWidth,
+                        width = keyWidth + 25 + 19*Labels[(int)action].Length };
                 }
                 groups[g].players |= 1 << i;
                 groups[g].width += 44;
@@ -193,12 +211,15 @@ namespace FireRescue
                     if (Mathf.Abs(hit) > Mathf.Abs(pulse)) pulse = hit;
                     x += 44;
                 }
-                string button = group.action == Action.Gas ? "RT" : group.action == Action.Drop ? "B" : "A";
-                Key(Center(new Vector2(x+22,y), 37, 28), button, key, pulse);
+                string button = group.keyboard
+                    ? group.action == Action.Gas ? "右鍵" : group.action == Action.Drop ? "Q" : "E"
+                    : group.action == Action.Gas ? "RT" : group.action == Action.Drop ? "B" : "A";
+                Key(new Rect(x+3, y-14, group.keyWidth, 28), button, key, pulse);
+                x += group.keyWidth;
                 string text = Labels[(int)group.action];
                 description.normal.textColor = group.action == Action.Taut ? PlayerInk(2) : Ink;
-                GUI.Label(new Rect(x+49,y-18,19*text.Length+5,36), text, description);
-                x += 62+19*text.Length;
+                GUI.Label(new Rect(x+12,y-18,19*text.Length+5,36), text, description);
+                x += 25+19*text.Length;
             }
         }
     }
