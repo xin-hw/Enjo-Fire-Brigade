@@ -7,22 +7,24 @@ namespace FireRescue
         public enum Stage { Seated, StandingUp, WalkingToFridge, TakingSoda, Drinking, Sharing, AwaitingBook, WaitingAtDesk }
         public const string Joke = "我懷疑妳是一本書耶\n不然怎麼越看越想睡？";
         internal const string BookTitle = "《如何正常跟人說話》";
-        internal const float ImpactAt = 9.6f;
+        internal const float ImpactAt = 16.6f;
         internal const float IntroDuration = ImpactAt + 3.05f;
         internal const float IgnitionAt = ImpactAt + .21f;
         ComputerImpact impact;
         bool sparked;
         const float OfferDuration = .45f;
-        const float HintAt = 6.5f;
+        const float HintAt = 8.5f;
         float fridgeMessageAge;
-        const float ToastAt = 7.5f;
-        const float SharingEnd = ToastAt + 6.5f;
+        const float ReplyDuration = 9.5f;
+        const float ToastAt = 10f;
+        const float SharingEnd = ToastAt + 9f;
         const float StandDuration = .55f;
-        // Allow for an accidental water hit and a short miss from the kitchen aisle.
-        const float PowderReserve = 24f;
+        // First level only. Extra time to aim at the resident without changing extinguishing power.
+        const float PowderReserve = 32f;
+        const float ToiletRefillRate = 2.4f;
         float splashAge = float.PositiveInfinity, replyAge = float.PositiveInfinity;
         int waterReplies;
-        bool Replying => replyAge < 7f && manFire.IsBurning;
+        bool Replying => replyAge < ReplyDuration && manFire.IsBurning;
         internal bool InIntro => CurrentStage == Stage.Seated;
         internal float IntroAge => stageAge;
         internal float ImpactFlash => InIntro && stageAge>=ImpactAt ? Mathf.Exp(-13*(stageAge-ImpactAt)) : 0;
@@ -30,9 +32,9 @@ namespace FireRescue
             ? "妳越潑我冷水，\n我這身油越燒越旺\n要對人家負責喔～"
             : "還噴呀？\n這麼愛看人家\n為妳燃燒喔？") : CurrentStage switch
         {
-            Stage.StandingUp or Stage.WalkingToFridge when MessageAge < 7.5f => "小姐，妳看起來好 hot\n需要一杯冰汽水嗎？",
+            Stage.StandingUp or Stage.WalkingToFridge when MessageAge < 10f => "小姐，妳看起來好 hot\n需要一杯冰汽水嗎？",
             Stage.Drinking when fridgeMessageAge < HintAt => "汽水我拿無糖的，\n有妳就夠甜了",
-            Stage.Drinking when fridgeMessageAge < HintAt + 10f => "想喝嗎？\n先幫人家\n把身上的火滅了\n汽水就給妳\n至於心裡那把火……\n妳就別管了♡",
+            Stage.Drinking when fridgeMessageAge < HintAt + 14f => "想喝嗎？\n先幫人家\n把身上的火滅了\n汽水就給妳\n至於心裡那把火……\n妳就別管了♡",
             Stage.Sharing when stageAge < ToastAt => "不是吧小姐，\n你這麼主動喔？\n這麼快就想跟我\n白頭偕老了",
             Stage.Sharing when stageAge < SharingEnd => "汽水給妳，\n拉環留給我。\n等一下求婚要用。",
             _ => null
@@ -47,6 +49,14 @@ namespace FireRescue
         PlayerCarryInteraction hands;
         CarryItem bottle, book;
         FluidSource powder;
+        internal FluidSource Toilet { get; private set; }
+        internal FluidSource Powder => powder;
+        internal BreakableDoor Entry => entry;
+        internal Vector3 Entrance => entryBounds.center;
+        internal BreakableDoor StudyDoor => bedroom;
+        internal BreakableDoor BathroomDoor { get; private set; }
+        internal BreakableDoor KitchenDoor { get; private set; }
+        internal CarryItem Book => book;
         BreakableDoor entry, bedroom;
         Bounds entryBounds;
         Vector3 hinge, doorClosed;
@@ -58,6 +68,7 @@ namespace FireRescue
         float wideSize, greetingAge, sofaStrength;
         bool hasCrossed, sofaCaught, handedOver;
         internal bool BottleGiven => handedOver;
+        internal bool BottleHeld => bottle && bottle.IsHeld;
         internal bool StudyClosed => bedroom && !bedroom.IsBroken;
         internal bool AwaitingEntry => CurrentStage == Stage.WaitingAtDesk;
         bool ComputerAreaBurning => computerSpread ? computerSpread.IsBurning : computerFire.IsBurning;
@@ -154,7 +165,7 @@ namespace FireRescue
                 }
                 if (HoldingBook) return hands.NearbyItem && hands.NearbyItem.Supply ? "E　換回汽水" : "Q　放下書";
                 if (hands.NearbyItem && hands.NearbyItem.Supply) return "E　拿汽水";
-                if (manFire.IsBurning && powder.RemainingAmount <= 0) return "太白粉用完，暫停後重來";
+                if (manFire.IsBurning && powder.RemainingAmount <= 0) return "雕像沒粉了，暫停後重來";
                 return null;
             }
         }
@@ -228,7 +239,7 @@ namespace FireRescue
             if (!isActiveAndEnabled || !mission.AllowsInput) return;
             bool freshSpray = splashAge > 1f;
             splashAge = 0;
-            if (!freshSpray || replyAge < 7f || waterReplies >= 2) return;
+            if (!freshSpray || replyAge < ReplyDuration || waterReplies >= 2) return;
             waterReplies++;
             replyAge = 0;
         }
@@ -247,6 +258,8 @@ namespace FireRescue
             sofaStrength = sofaFire.InitialIntensity;
             sofaFire.StartUnlit();
             var root = transform.root;
+            Toilet = root.Find("Toilet Water Source").GetComponent<FluidSource>();
+            Toilet.ConfigureCapacity((float)Toilet.Capacity, ToiletRefillRate);
             powder = root.Find("Baking Soda Source").GetComponent<FluidSource>();
             powder.ConfigureCapacity(PowderReserve);
             var house = root.Find("User House 1027");
@@ -255,6 +268,8 @@ namespace FireRescue
             book = house.Find("Requested book").GetComponent<CarryItem>();
             entry = house.Find("door.001").GetComponent<BreakableDoor>();
             bedroom = house.Find("door.002").GetComponent<BreakableDoor>();
+            BathroomDoor = house.Find("door.003").GetComponent<BreakableDoor>();
+            KitchenDoor = house.Find("door.004").GetComponent<BreakableDoor>();
             doorClosed = bedroom.transform.position;
             closedRotation = bedroom.transform.rotation;
             var bounds = bedroom.BlockingCollider.bounds;

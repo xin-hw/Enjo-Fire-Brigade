@@ -18,8 +18,8 @@ namespace FireRescue
             public float aiming, lastAim = -10, pulse = -10;
         }
 
-        enum Action { None, Connect, Remove, Taut, Book, Bottle, Deliver, Gas, Drop }
-        static readonly string[] Labels = { "", "接管", "拔管", "管線拉緊，拔管", "拿書", "拿汽水", "交書", "噴氣", "放下" };
+        enum Action { None, Connect, Remove, Taut, Book, Bottle, Deliver, Gas, Drop, SwapBottle }
+        static readonly string[] Labels = { "", "接管", "拔管", "管線拉緊，拔管", "拿書", "拿汽水", "交書", "噴氣", "放下", "換回汽水" };
         struct Group
         {
             public Action action;
@@ -58,6 +58,7 @@ namespace FireRescue
         {
             if (m.hands.CanDeliver) return Action.Deliver;
             var item = m.hands.NearbyItem;
+            if (item && item.Supply && m.hands.IsCarrying) return Action.SwapBottle;
             if (item) return item.Supply ? Action.Bottle : Action.Book;
             if (m.hose.IsConnected) return m.hose.IsAtLengthLimit ? Action.Taut : Action.Remove;
             if (m.hands.HeldSupply) return Action.Gas;

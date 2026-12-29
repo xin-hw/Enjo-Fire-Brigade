@@ -23,6 +23,9 @@ namespace FireRescue
             Need(toilet.HasCapacity && toilet.CanRefill && toilet.RemainingAmount == toilet.Capacity &&
                 powder.HasCapacity && !powder.CanRefill && powder.RemainingAmount == powder.Capacity,
                 "The toilet and powder start full with distinct refill rules");
+            Need(toilet.Capacity == 120 && Mathf.Approximately(toilet.FlowRate,3f) &&
+                powder.Capacity == 32 && Mathf.Approximately(powder.FlowRate,3.2f),
+                "Forty seconds of water and ten seconds of powder at the original flow rates");
             Need(tank && bag && bookRescue.Soda.GetComponent<SupplyContents>() && !bookRescue.Soda.gameObject.activeSelf,
                 "Each physical source owns a fill model and cola stays hidden until retrieved");
             yield return SaveScreen("reserve-at-spawn");
@@ -51,8 +54,9 @@ namespace FireRescue
             yield return SaveScreen("water-empty");
 
             for (int i = 0; i < 180; i++) { Step(aim: ground); if (i % 12 == 11) yield return null; }
-            Need(toilet.IsRefilling && toilet.RemainingAmount > 0d && Math.Abs(water.BalanceError) < .002d,
-                "Release refills the toilet without adding water to the field");
+            Need(toilet.IsRefilling && Math.Abs(toilet.RemainingAmount - (3 - .45) * 2.4) < .05 &&
+                Math.Abs(water.BalanceError) < .002d,
+                $"Toilet refill speed: {toilet.RemainingAmount:F2} restored after three seconds without adding water to the field");
             yield return SaveScreen("water-refilling");
             yield return Hold(24, ground, true);
             Need(spray.IsSpraying && toilet.DrawnAmount > toilet.Capacity, "A new press can spray the refilled water");

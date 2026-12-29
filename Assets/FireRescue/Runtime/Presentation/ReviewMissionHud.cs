@@ -11,8 +11,9 @@ namespace FireRescue
         [SerializeField] FluidSource[] supplySlots = System.Array.Empty<FluidSource>();
         Font font;GUIStyle timer,text,hint,result;
         GUIStyle datingText, blockText, browser, contact;
-        internal static readonly float[] MessageTimes = { 0, 2.1f, 3.55f, 4.55f, 5.85f };
-        internal const float BlockedAt = 8.35f;
+        // GameplayAudio reads the same timeline. Keep the last reply and block on screen before the slam.
+        internal static readonly float[] MessageTimes = { 0, 3.4f, 5.9f, 8f, 10.3f };
+        internal const float BlockedAt = BookRescueSequence.ImpactAt - 2.5f;
         GUIStyle message, sender, key, action;
         static readonly string[] Buttons = { "WASD", "左鍵", "右鍵", "E", "Q", "R", "滑鼠" };
         static readonly string[] Actions = { "移動", "拿斧／劈門", "噴灑", "拿取／接管", "放下物品", "按住找補給" };
@@ -20,6 +21,8 @@ namespace FireRescue
         float[] keyboardAge;
         Vector2 initialPointer;
         CrewHud crewHud;
+        RescueGuide guide;
+        internal RescueGuide.Target? GuideTarget => guide?.Destination;
         float resultAge;
         bool firstPadFrame = true, suppressSkip;
         FirstLevelPause crewPause;
@@ -36,6 +39,7 @@ namespace FireRescue
         {
             var camera = Camera.main;
             if (!camera || !mission || !mission.BookRescue) return;
+            guide = new RescueGuide(camera, mission.BookRescue, input, font);
             if (LocalPads.Count > 0 && LocalCrew.Players.Length == LocalPads.Count)
             {
                 crewHud = new CrewHud(camera, LocalCrew.Players);
@@ -221,6 +225,7 @@ namespace FireRescue
 
         void LateUpdate()
         {
+            if (guide != null && mission && mission.AllowsInput) guide.Refresh();
             if (crewHud != null && !mission.IsPaused && (IsRestartHintVisible || mission.CurrentStatus == FirstReviewMission.Status.Won))
                 resultAge += CrewGlass.Delta;
             if (!mission || !mission.BookRescue || !input || !input.ReadDevices ||
@@ -334,6 +339,7 @@ namespace FireRescue
                 return;
             }
             if (!mission.AllowsInput) return;
+            guide?.CollectGlass(glass);
             if (sequence.ShowElectricalWarning) glass.Add(ElectricalWarning,22);
             bool prompt = PromptText(sequence) != null;
             var panel = HintPanel(prompt);
@@ -344,6 +350,7 @@ namespace FireRescue
         }
         void DrawControls(BookRescueSequence sequence)
         {
+            guide?.Draw();
             if (sequence.ShowElectricalWarning)
             {
                 HudGlass.Draw(ElectricalWarning,22,.85f);
@@ -417,7 +424,7 @@ namespace FireRescue
         void Chat(float bottom, string line, float age)
         {
             const float inset = 14;
-            const float width = 196;
+            const float width = 210;
             float h = Mathf.Ceil(message.CalcHeight(new GUIContent(line), width - inset * 2)) + 23;
             float y = bottom - h;
             var bubble = new Rect(15, y, width, h);

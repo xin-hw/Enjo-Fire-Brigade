@@ -71,6 +71,12 @@ namespace FireRescue
             bool verifyGasFlowView = arguments.Contains("--verify-gas-flow-view");
             bool verifyComputerSpread = arguments.Contains("--verify-computer-spread");
             var study = story.ComputerSpread;
+            var guideHud = FindAnyObjectByType<ReviewMissionHud>();
+            void CheckGuide(RescueGuide.Target expected)
+            {
+                var target = guideHud.GuideTarget;
+                Need(target == expected, $"Guide points to {expected}, got {target}");
+            }
             var gasView = FindAnyObjectByType<CarbonDioxideFlowView>();
             var art = view.GetComponent<FireWaterArtView>();
             var outlines = view.GetComponent<WorldOutlineView>();
@@ -93,6 +99,13 @@ namespace FireRescue
                 "Paused intro holds outside the south entrance");
             mission.IsPaused = false;
             bool filmSlam=arguments.Contains("--verify-slam");
+            int firstStrikeFrame = Mathf.RoundToInt((BookRescueSequence.ImpactAt - 2.2f) / Dt) | 1;
+            var messages = ReviewMissionHud.MessageTimes;
+            for (int i = 1; i < messages.Length; i++)
+                Need(messages[i] - messages[i-1] >= 2f, $"Opening message {i} remains readable for at least two seconds");
+            Need(ReviewMissionHud.BlockedAt - messages[messages.Length-1] >= 3.5f &&
+                BookRescueSequence.ImpactAt - .85f - ReviewMissionHud.BlockedAt >= 1.5f,
+                "Time to read the book clue and the block before the slam");
             bool sawContact=false;
             for (int i=0; i<Mathf.CeilToInt(BookRescueSequence.IntroDuration / Dt) + 2 && story.InIntro; i++)
             {
@@ -106,15 +119,15 @@ namespace FireRescue
                     Need(!story.ComputerFire.IsBurning && Vector3.Distance(pose.BottleHand.position,impact.Contact)<.15f,
                         $"Strike before fire: wrist={pose.BottleHand.position:F3} monitor={impact.Contact:F3}");
                 }
-                if (filmSlam && i>=444 && i%2==1)
+                if (filmSlam && i>=firstStrikeFrame && i%2==1)
                 {
                     yield return null;
-                    if (Application.isBatchMode) Capture($"slam-{(i-445)/2:D3}",jpeg:true);
+                    if (Application.isBatchMode) Capture($"slam-{(i-firstStrikeFrame)/2:D3}",jpeg:true);
                     else
                     {
                         yield return new WaitForEndOfFrame();
                         var shot=ScreenCapture.CaptureScreenshotAsTexture();
-                        File.WriteAllBytes(Path.Combine(output,$"slam-{(i-445)/2:D3}.jpg"),shot.EncodeToJPG(96));
+                        File.WriteAllBytes(Path.Combine(output,$"slam-{(i-firstStrikeFrame)/2:D3}.jpg"),shot.EncodeToJPG(96));
                         Destroy(shot);
                     }
                 }
@@ -195,7 +208,7 @@ namespace FireRescue
             Need(mower.up.y < -.99f && Mathf.Abs(mower.GetComponent<Renderer>().bounds.min.y - .1f) < .01f,
                 "Inverted mower mesh corrected with wheels on the lawn");
             Need(story.AwaitingEntry && story.Line == null && story.ActionPrompt == null,
-                "Controls unlocked without a walkthrough or a greeting before the door breaks");
+                "Controls unlock without a premature interaction or greeting before the door breaks");
             int waveTicks = Mathf.CeilToInt(FireField.TileGrowthSeconds / Dt);
             if (arguments.Contains("--verify-hot-edge"))
             {
@@ -315,7 +328,9 @@ namespace FireRescue
                 }
                 Need(OnlyComputerBurns() && story.Man.position == atDesk, "Only the PC burns before entry");
             }
+            CheckGuide(RescueGuide.Target.Entrance);
             yield return EnterLivingRoom(doors["door.001"]);
+            CheckGuide(RescueGuide.Target.Bathroom);
             Need(Mathf.Abs(seat.bounds.center.x - 5.62f) < .01f && Mathf.Abs(seat.bounds.center.z - 4.14f) < .01f &&
                 Mathf.Abs(chair.eulerAngles.y - 56f) < .1f, "Chair rolls back to its original collision footprint");
             bool sprayThroughWall = arguments.Contains("--verify-powder-waste");
@@ -349,9 +364,10 @@ namespace FireRescue
                         !Physics.Linecast(input.transform.position + Vector3.up, story.Man.position + Vector3.up,
                             1 << 8, QueryTriggerInteraction.Ignore), "Intercept a moving target with clear line of sight");
                 }
+                int wastedTicks = Mathf.RoundToInt(((float)rushBag.Capacity/rushBag.FlowRate - 2f) / Dt);
                 for (int i = 0; i < 680 && !story.BottleGiven && !contact.IsDead; i++)
                 {
-                    var target = sprayThroughWall && i < 330 ? new Vector3(.65f,1,-1.62f) :
+                    var target = sprayThroughWall && i < wastedTicks ? new Vector3(.65f,1,-1.62f) :
                         story.Man.position + Vector3.up * 1.06f;
                     Step(aim:target, pressed:i == 0, held:story.ManFire.IsBurning);
                     if (i % 4 == 3) yield return null;
@@ -361,8 +377,9 @@ namespace FireRescue
                 if (sprayThroughWall)
                 {
                     Need(rushBag.RemainingAmount == 0 && story.ManFire.IsBurning && !story.BottleGiven &&
-                        !contact.IsDead && story.ActionPrompt == "太白粉用完，暫停後重來",
+                        !contact.IsDead && story.ActionPrompt == "雕像沒粉了，暫停後重來",
                         "Spraying early into the divider wastes the finite bag and cannot unlock cola");
+                    CheckGuide(RescueGuide.Target.Empty);
                     yield break;
                 }
                 Need(story.BottleGiven && carry.HeldSupply && !contact.IsDead,
@@ -381,9 +398,11 @@ namespace FireRescue
             yield return Walk(new Vector3(.45f,.1f,-3.65f));
             yield return Walk(new Vector3(.45f,.1f,.18f));
             yield return Axe(doors["door.003"]);
+            CheckGuide(RescueGuide.Target.Toilet);
             yield return Walk(ToiletApproach);
             Step(interact:true);
             Need(hose.Source && hose.Source.Element == ElementKind.Water, "Front door to toilet via the south side of the sofa");
+            CheckGuide(RescueGuide.Target.Kitchen);
             if (arguments.Contains("--verify-bathroom-grace"))
             {
                 Need(story.Man.position.x > .45f && !contact.IsDead, "Three seconds to orient before moving still allow a bathroom run");
@@ -470,8 +489,8 @@ namespace FireRescue
                 Need(story.Line?.Contains("越燒越旺") == true && story.MessageAge > 1.46f &&
                     story.ManFire.WaterApplied > 0 && Mathf.Approximately(story.ManFire.Intensity,4.2f),
                     $"One uninterrupted water reply, oil 3 -> {story.ManFire.Intensity:F2}, reply age {story.MessageAge:F2}");
-                for (int i = 0; i < 235; i++) { Step(); if (i%4 == 3) yield return null; }
-                Need(story.Line?.Contains("越燒越旺") == true, "Water reply remains readable after six seconds");
+                for (int i = 0; i < 370; i++) { Step(); if (i%4 == 3) yield return null; }
+                Need(story.MessageAge > 8 && story.Line?.Contains("越燒越旺") == true, "Water reply remains readable after eight seconds");
                 for (int i = 0; i < 105; i++) { Step(); if (i%4 == 3) yield return null; }
                 Need(story.Line == null, "Water reply clears after releasing");
                 yield return HitFire(story.ManFire, chest, ElementKind.Water, 45);
@@ -483,8 +502,10 @@ namespace FireRescue
             yield return Walk(new Vector3(-5.38f,.1f,2.80f));
             yield return Walk(new Vector3(-5.40f,.1f,3.95f));
             yield return FinishReel();
+            CheckGuide(RescueGuide.Target.Powder);
             Step(interact: true);
             Need(hose.Source && hose.Source.Element == ElementKind.DryPowder, "Water clears the original path to the storage baking soda");
+            CheckGuide(RescueGuide.Target.Resident);
 
             yield return Walk(new Vector3(-5.38f,.1f,2.80f));
             yield return Walk(new Vector3(-2.84f,.1f,-.25f));
@@ -510,11 +531,12 @@ namespace FireRescue
                 "Resident stays at fridge while the player fetches powder");
             yield return HitFire(story.ManFire, manAim, ElementKind.DryPowder, 530, () => !story.ManFire.IsBurning,"powder-man");
             Need(!story.ManFire.IsBurning && bag.RemainingAmount >= bag.FlowRate * (verifyOilWater ? 1f : 2.5f) &&
-                bag.Capacity == 24 && !bag.CanRefill && bag.DrawnAmount > 0,
+                bag.Capacity == 32 && !bag.CanRefill && bag.DrawnAmount > 0,
                 $"Powder rescue used {bag.DrawnAmount:F2} of {bag.Capacity:F2}, {bag.RemainingAmount:F2} left");
             Need(story.BottleGiven && carry.HeldSupply == story.Soda && !hose.IsConnected &&
                 !hose.Physical.HasDeployedMaterial && story.Soda.DrawnAmount==0 && story.Line.Contains("白頭偕老"),
                 "Powder releases the hose and hands over a full bottle without spraying it");
+            CheckGuide(RescueGuide.Target.Study);
             Step(aim:manAim, held:true,axePressed:true,axeHeld:true);
             Need(tools.SelectedTool == FirefighterTools.Tool.None && !spray.IsSpraying && !hose.CanConnect(story.Soda) &&
                 !carry.NearbyItem, "No axe, hose or carry switch from the held bottle, no inherited trigger");
@@ -524,9 +546,10 @@ namespace FireRescue
             Need(!spray.IsSpraying && carry.HeldSupply==story.Soda,"Pause locks drop and spray");
             mission.IsPaused=false;
             yield return Record("05-handoff");
-            for(int i=0;i<230;i++) { Step(); if(i%4==3) yield return null; }
-            Need(story.Line?.Contains("白頭偕老") == true, "Powder reply stays visible past the previous cutoff");
-            for(int i=0;i<210;i++) { Step(); if(i%4==3) yield return null; }
+            for (int i = 0; i < 540 && story.MessageAge < 8.5f && story.Line?.Contains("白頭偕老") == true; i++)
+            { Step(); if (i%4 == 3) yield return null; }
+            Need(story.MessageAge >= 8.5f && story.Line?.Contains("白頭偕老") == true, "Powder reply is still visible after 8.5 seconds");
+            for(int i=0;i<110;i++) { Step(); if(i%4==3) yield return null; }
             Need(story.Line?.Contains("等一下求婚要用")==true && story.Man.position==fridgePosition,"Pull-tab proposal follows the powder joke");
             if (verifyGasFlowView) yield return Record("gas-flow-before");
             yield return SprayPath(new Vector3(-1,.1f,-2),new Vector3(-1,.1f,-3),verifyGasFlowView ? 126 : 36,captureLabel:"gas-flow-sweep");
@@ -553,9 +576,11 @@ namespace FireRescue
                 "Q drops the bottle at the closed door without connecting or spending gas");
             yield return Record("06-dropped");
             yield return Axe(doors["door.002"]);
+            CheckGuide(story.Book.IsSafeToTake ? RescueGuide.Target.Book : RescueGuide.Target.Soda);
             Step(interact:true);
             Need(carry.HeldSupply==story.Soda && remaining==story.Soda.RemainingAmount && !hose.IsConnected,
                 "E retrieves the same reserve");
+            CheckGuide(story.Book.IsSafeToTake ? RescueGuide.Target.Book : RescueGuide.Target.Shelf);
             yield return Walk(new Vector3(5.24f,.1f,1.62f),captureLabel:verifyStudyDoor?"study-case-entry":null);
             Need(study.IsBurning && study.Fires.All(f=>f.transform.position.z>3f) && !contact.IsDead,"Blue fire stays off doorway");
             var book = FindObjectsByType<CarryItem>().Single(item => item.ItemId == "book");
@@ -641,6 +666,7 @@ namespace FireRescue
             }
             Step();
             Need(story.ActionPrompt == "E　拿書" && carry.HeldSupply, "Book swap prompt at the shelf");
+            CheckGuide(RescueGuide.Target.Book);
             Step(aim:book.transform.position,interact:true);
             if (livePC) Need(story.ComputerFire.IsBurning && story.HoldingBook,"E picks up book with PC burning");
             Need(carry.HeldItem == book && story.HoldingBook && story.ShelfHint == null &&
@@ -654,10 +680,12 @@ namespace FireRescue
                 Need(input.TryDropHeld() && carry.NearbyItem == book, "Q drops cola, book has priority");
                 Step(interact:true);
                 Need(carry.HeldItem == book && input.TryDropHeld(), "Q can drop a book");
+                CheckGuide(RescueGuide.Target.Book);
                 Step(interact:true);
             }
             Need(carry.HeldItem == book && !carry.CanDeliver && !mission.Request.IsFulfilled,
                 "E takes the book, delivery unavailable from the study");
+            CheckGuide(RescueGuide.Target.Delivery);
             yield return Record("09-book");
             if (arguments.Contains("--verify-book-approach"))
             {
